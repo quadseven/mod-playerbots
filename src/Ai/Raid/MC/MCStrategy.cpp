@@ -101,6 +101,9 @@ void RaidMcStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(
         new TriggerNode("mc ragnaros wall spot",
                         { NextAction("mc ragnaros wall spot", ACTION_RAID) }));
+    triggers.push_back(
+        new TriggerNode("mc ragnaros submerge spacing",
+                        { NextAction("mc ragnaros submerge spacing", ACTION_RAID) }));
 
     // Trash
     triggers.push_back(

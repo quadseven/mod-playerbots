@@ -523,6 +523,88 @@ bool McRagnarosRangedSpacingAction::Execute(Event /*event*/)
     return false;
 }
 
+bool McRagnarosSubmergeSpacingAction::ReadSubmerge(PlayerbotAI* botAI, Player* bot, Unit* boss, bool& toRamp,
+                                                   std::vector<RagnarosPoint>& sons, std::vector<RagnarosPoint>& others)
+{
+    bool const isTank = PlayerbotAI::IsTank(bot);
+    bool const isHealer = PlayerbotAI::IsHeal(bot);
+    if (!RagnarosSubmergeSpacing::KeepsOffSons(isTank, isHealer, PlayerbotAI::IsRanged(bot),
+                                               bot->getPowerType() == POWER_MANA))
+        return false;
+
+    // Submerged: alive, in combat and not attackable. Before the pull he is not in combat, and once he is up the vent
+    // spacing places the ranged.
+    if (!boss || !boss->IsAlive() || !boss->IsInCombat() || !boss->HasUnitFlag(UNIT_FLAG_NON_ATTACKABLE))
+        return false;
+
+    toRamp = RagnarosSubmergeSpacing::FallsBackToRamp(isTank, isHealer);
+
+    sons.clear();
+    for (ObjectGuid const guid : botAI->GetAiObjectContext()->GetValue<GuidVector>("possible targets no los")->Get())
+    {
+        Unit* unit = botAI->GetUnit(guid);
+        if (unit && unit->IsAlive() && unit->GetEntry() == NPC_SON_OF_FLAME)
+            sons.push_back({unit->GetPositionX(), unit->GetPositionY()});
+    }
+
+    others.clear();
+    if (Group* group = bot->GetGroup())
+    {
+        for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+        {
+            Player* member = ref->GetSource();
+            if (!member || member == bot || !member->IsAlive() || !member->IsInMap(bot))
+                continue;
+            others.push_back({member->GetPositionX(), member->GetPositionY()});
+        }
+    }
+    return true;
+}
+
+bool McRagnarosSubmergeSpacingAction::Execute(Event /*event*/)
+{
+    Unit* boss = AI_VALUE2(Unit*, "find target", "ragnaros");
+    bool toRamp = false;
+    std::vector<RagnarosPoint> sons;
+    std::vector<RagnarosPoint> others;
+    if (!ReadSubmerge(botAI, bot, boss, toRamp, sons, others))
+        return false;
+
+    RagnarosPoint const current{bot->GetPositionX(), bot->GetPositionY()};
+    std::vector<RagnarosPoint> const candidates = RagnarosSubmergeSpacing::Candidates(current, toRamp);
+    std::vector<std::size_t> const order = RagnarosSubmergeSpacing::Rank(current, candidates, toRamp, sons, others);
+
+    // A path search per spot is the costly part, so only the best few are tried.
+    constexpr std::size_t MAX_SPOTS_TRIED = 6;
+    WorldPosition botPosition(bot);
+    std::size_t tried = 0;
+    for (std::size_t index : order)
+    {
+        if (tried++ >= MAX_SPOTS_TRIED)
+            break;
+
+        RagnarosPoint const spot = candidates[index];
+        float const z = bot->GetMapHeight(spot.x, spot.y, bot->GetPositionZ());
+        if (z == INVALID_HEIGHT || z == VMAP_INVALID_HEIGHT_VALUE)
+            continue;
+
+        if (IsMagmaAt(bot, spot.x, spot.y, z))
+            continue;
+
+        WorldPosition const point(bot->GetMapId(), spot.x, spot.y, z);
+        if (!botPosition.canPathTo(point, bot))
+            continue;
+
+        LOG_DEBUG("playerbots",
+                  "[MC] ragnaros submerge: {} moves {:.1f} yd, {:.1f} yd from the ramp, nearest Son {:.1f} yd",
+                  bot->GetName(), RagnarosDistance(current, spot), RagnarosDistance(spot, RAGNAROS_RAMP),
+                  RagnarosSubmergeSpacing::NearestSon(spot, sons));
+        return MoveTo(bot->GetMapId(), spot.x, spot.y, z, false, false, false, false, MovementPriority::MOVEMENT_COMBAT,
+                      true, false);
+    }
+    return false;
+}
+
 // The bot's place among the living tanks, the main tank first and then the others in group order, so every tank
 // deals the Sons out the same way.
 static bool LivingTankOrder(Player* bot, std::size_t& index, std::size_t& count, bool& mainTankAlive)
