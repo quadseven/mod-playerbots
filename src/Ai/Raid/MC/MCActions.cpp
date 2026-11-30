@@ -28,6 +28,13 @@ static constexpr float CORE_RAGER_STEP_DISTANCE = 5.0f;
 
 using namespace MoltenCoreHelpers;
 
+static bool IsMagmaAt(Player* bot, float x, float y, float z)
+{
+    LiquidData const liquid = bot->GetMap()->GetLiquidData(bot->GetPhaseMask(), x, y, z, bot->GetCollisionHeight(), {});
+    return (liquid.Flags & MAP_LIQUID_TYPE_MAGMA) &&
+           (liquid.Status & (LIQUID_MAP_WATER_WALK | LIQUID_MAP_IN_WATER | LIQUID_MAP_UNDER_WATER));
+}
+
 bool McMoveFromGroupAction::Execute(Event /*event*/)
 {
     return MoveFromGroup(LIVING_BOMB_DISTANCE);
@@ -484,7 +491,6 @@ bool McRagnarosRangedSpacingAction::Execute(Event /*event*/)
 
     // A path search per spot is the costly part, so only the best few are tried.
     constexpr std::size_t MAX_SPOTS_TRIED = 6;
-    Map* map = bot->GetMap();
     WorldPosition botPosition(bot);
     std::size_t tried = 0;
     for (std::size_t index : order)
@@ -498,10 +504,7 @@ bool McRagnarosRangedSpacingAction::Execute(Event /*event*/)
             continue;
 
         // The platform is ringed by lava; a spot in it is never a place to stand.
-        LiquidData const liquid =
-            map->GetLiquidData(bot->GetPhaseMask(), spot.x, spot.y, z, bot->GetCollisionHeight(), {});
-        if ((liquid.Flags & MAP_LIQUID_TYPE_MAGMA) &&
-            (liquid.Status & (LIQUID_MAP_WATER_WALK | LIQUID_MAP_IN_WATER | LIQUID_MAP_UNDER_WATER)))
+        if (IsMagmaAt(bot, spot.x, spot.y, z))
             continue;
 
         if (!boss->IsWithinLOS(spot.x, spot.y, z + bot->GetCollisionHeight()))
@@ -614,4 +617,85 @@ bool McRagnarosSonsPickupAction::Execute(Event event)
 
     // Already on it: a taunt takes it off whoever it is hitting.
     return botAI->DoSpecificAction("taunt spell", event, true);
+}
+
+bool McRagnarosWallSpotAction::FindSpot(Unit* boss)
+{
+    if (_bossGuid == boss->GetGUID())
+        return _found;
+
+    _bossGuid = boss->GetGUID();
+    _found = false;
+
+    // Each probe runs the same collision check the server runs on a knockback: from the spot, straight away from
+    // Ragnaros, stopping at the first thing in the way.
+    RagnarosPoint const bossPoint{boss->GetPositionX(), boss->GetPositionY()};
+    std::vector<RagnarosWallProbe> probes;
+    std::vector<float> heights;
+    for (std::size_t i = 0; i < RAGNAROS_WALL_ANGLES; ++i)
+    {
+        RagnarosPoint const spot = RagnarosWallSpot::SpotAt(bossPoint, boss->GetCombatReach(), i);
+        RagnarosWallProbe probe{spot, spot, false};
+        float const z = bot->GetMapHeight(spot.x, spot.y, boss->GetPositionZ());
+        if (z != INVALID_HEIGHT && z != VMAP_INVALID_HEIGHT_VALUE && !IsMagmaAt(bot, spot.x, spot.y, z))
+        {
+            RagnarosPoint const end = RagnarosWallSpot::ProbeEnd(bossPoint, spot);
+            float landingX = end.x;
+            float landingY = end.y;
+            float landingZ = z;
+            if (bot->GetMap()->CheckCollisionAndGetValidCoords(bot, spot.x, spot.y, z, landingX, landingY, landingZ,
+                                                               false) &&
+                !IsMagmaAt(bot, landingX, landingY, landingZ))
+            {
+                probe.landing = {landingX, landingY};
+                probe.usable = true;
+            }
+        }
+        probes.push_back(probe);
+        heights.push_back(z);
+    }
+
+    // A path search per spot is the costly part, so only the best few are tried.
+    constexpr std::size_t MAX_SPOTS_TRIED = 4;
+    float const meleeRange = boss->GetMeleeRange(bot);
+    RagnarosPoint const tank{bot->GetPositionX(), bot->GetPositionY()};
+    WorldPosition botPosition(bot);
+    for (std::size_t tried = 0; tried < MAX_SPOTS_TRIED; ++tried)
+    {
+        int const pick = RagnarosWallSpot::Pick(probes, bossPoint, meleeRange, tank);
+        if (pick == RagnarosWallSpot::NONE)
+            break;
+
+        RagnarosWallProbe& probe = probes[pick];
+        if (!botPosition.canPathTo(WorldPosition(bot->GetMapId(), probe.spot.x, probe.spot.y, heights[pick]), bot))
+        {
+            probe.usable = false;
+            continue;
+        }
+
+        _found = true;
+        _spotX = probe.spot.x;
+        _spotY = probe.spot.y;
+        _spotZ = heights[pick];
+        LOG_INFO("playerbots", "[MC] ragnaros wall spot: tank {} takes the wall, a knockback lands {:.1f} yd from him",
+                 bot->GetName(), RagnarosDistance(probe.landing, bossPoint));
+        return true;
+    }
+
+    LOG_INFO("playerbots", "[MC] ragnaros wall spot: no wall spot around him, tank {} holds where it stands",
+             bot->GetName());
+    return false;
+}
+
+bool McRagnarosWallSpotAction::isUseful()
+{
+    Unit* boss = AI_VALUE2(Unit*, "find target", "ragnaros");
+    return boss && FindSpot(boss) &&
+           RagnarosWallSpot::NeedsMove({bot->GetPositionX(), bot->GetPositionY()}, {_spotX, _spotY});
+}
+
+bool McRagnarosWallSpotAction::Execute(Event /*event*/)
+{
+    return MoveTo(bot->GetMapId(), _spotX, _spotY, _spotZ, false, false, false, false,
+                  MovementPriority::MOVEMENT_COMBAT, true, false);
 }

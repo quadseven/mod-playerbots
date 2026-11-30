@@ -109,6 +109,14 @@ public:
     bool IsActive() override;
 };
 
+// The main tank holding Ragnaros in melee
+class McRagnarosWallSpotTrigger : public Trigger
+{
+public:
+    McRagnarosWallSpotTrigger(PlayerbotAI* botAI) : Trigger(botAI, "mc ragnaros wall spot") {}
+    bool IsActive() override;
+};
+
 class McGolemaggMagmaSplashTrigger : public Trigger
 {
 public:
