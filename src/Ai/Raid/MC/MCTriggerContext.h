@@ -37,6 +37,7 @@ public:
         creators["mc golemagg is healer"] = &RaidMcTriggerContext::golemagg_is_healer;
         creators["mc ragnaros tank return"] = &RaidMcTriggerContext::ragnaros_tank_return;
         creators["mc ragnaros tank take over"] = &RaidMcTriggerContext::ragnaros_tank_take_over;
+        creators["mc ragnaros ranged spacing"] = &RaidMcTriggerContext::ragnaros_ranged_spacing;
     }
 
 private:
@@ -61,6 +62,7 @@ private:
     static Trigger* golemagg_is_healer(PlayerbotAI* botAI) { return new McGolemaggIsHealerTrigger(botAI); }
     static Trigger* ragnaros_tank_return(PlayerbotAI* botAI) { return new McRagnarosTankReturnTrigger(botAI); }
     static Trigger* ragnaros_tank_take_over(PlayerbotAI* botAI) { return new McRagnarosTankTakeOverTrigger(botAI); }
+    static Trigger* ragnaros_ranged_spacing(PlayerbotAI* botAI) { return new McRagnarosRangedSpacingTrigger(botAI); }
 };
 
 #endif
