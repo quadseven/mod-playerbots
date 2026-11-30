@@ -212,9 +212,45 @@ void RagnarosKnockbackMultiplier::TrackTankReturn(Unit* boss)
              CountMeleeDpsOutOfRange(bot, boss), bot->GetName());
 }
 
+// Damage on Ragnaros: going in on him, or a spell aimed at the current target while that is him. Heals, buffs and
+// anything on an add go on.
+static bool IsDamageOnBoss(Action* action)
+{
+    if (IsEngageAction(action))
+        return true;
+    return dynamic_cast<CastSpellAction*>(action) && !dynamic_cast<CastHealingSpellAction*>(action) &&
+           action->GetTargetName() == "current target";
+}
+
+bool RagnarosKnockbackMultiplier::HoldsEmergeDamage(Unit* boss, Action* action)
+{
+    if (!RagnarosEmergeHold::AppliesTo(PlayerbotAI::IsTank(bot), PlayerbotAI::IsHeal(bot)))
+        return false;
+
+    // Submerged: in combat and not attackable. Before the pull he is not in combat, and after a wipe or once he is
+    // dead there is nothing to wait for.
+    if (!boss || !boss->IsAlive() || !boss->IsInCombat())
+    {
+        _emerge.Reset();
+        return false;
+    }
+
+    bool const submerged = boss->HasUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
+    if (!_emerge.Update(submerged, !submerged && TankHoldsRagnarosInMelee(boss), getMSTime()) ||
+        !IsDamageOnBoss(action))
+        return false;
+
+    Unit* target = AI_VALUE(Unit*, "current target");
+    return !target || target == boss;
+}
+
 float RagnarosKnockbackMultiplier::GetValue(Action* action)
 {
     Unit* boss = AI_VALUE2(Unit*, "find target", "ragnaros");
+
+    // He comes up with his threat list reset, so damage waits for a tank to build a lead.
+    if (HoldsEmergeDamage(boss, action))
+        return 0.0f;
 
     // While submerged Ragnaros cannot be attacked and the Sons of Flame are the fight. His threat list is reset on
     // emerge, so tracking starts over then.
