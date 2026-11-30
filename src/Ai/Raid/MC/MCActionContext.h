@@ -39,6 +39,7 @@ public:
         creators["mc ragnaros tank return"] = &RaidMcActionContext::ragnaros_tank_return;
         creators["mc ragnaros tank take over"] = &RaidMcActionContext::ragnaros_tank_take_over;
         creators["mc ragnaros ranged spacing"] = &RaidMcActionContext::ragnaros_ranged_spacing;
+        creators["mc ragnaros sons pickup"] = &RaidMcActionContext::ragnaros_sons_pickup;
     }
 
 private:
@@ -64,6 +65,7 @@ private:
     static Action* ragnaros_tank_return(PlayerbotAI* botAI) { return new McRagnarosTankReturnAction(botAI); }
     static Action* ragnaros_tank_take_over(PlayerbotAI* botAI) { return new McRagnarosTankTakeOverAction(botAI); }
     static Action* ragnaros_ranged_spacing(PlayerbotAI* botAI) { return new McRagnarosRangedSpacingAction(botAI); }
+    static Action* ragnaros_sons_pickup(PlayerbotAI* botAI) { return new McRagnarosSonsPickupAction(botAI); }
 };
 
 #endif

@@ -98,6 +98,12 @@ bool McRagnarosRangedSpacingTrigger::IsActive()
     return RagnarosRangedSpacing::NeedsMove({bot->GetPositionX(), bot->GetPositionY()}, limits, others);
 }
 
+bool McRagnarosSonsPickupTrigger::IsActive()
+{
+    // The share and the pickup are worked out in the action's isUseful().
+    return PlayerbotAI::IsTank(bot) && AI_VALUE2(Unit*, "find target", "son of flame");
+}
+
 bool McGolemaggMagmaSplashTrigger::IsActive()
 {
     if (PlayerbotAI::IsTank(bot))
