@@ -9,6 +9,7 @@
 
 #include "PlayerbotAI.h"
 #include "Playerbots.h"
+#include "RagnarosSpacing.h"
 #include "Trigger.h"
 
 class McLivingBombDebuffTrigger : public Trigger
@@ -88,6 +89,15 @@ class McRagnarosTankTakeOverTrigger : public Trigger
 {
 public:
     McRagnarosTankTakeOverTrigger(PlayerbotAI* botAI) : Trigger(botAI, "mc ragnaros tank take over") {}
+    bool IsActive() override;
+};
+
+// A ranged bot or a healer on a Lava Burst vent, in Ragnaros' melee reach, out of range or crowded by a raider
+class McRagnarosRangedSpacingTrigger : public Trigger
+{
+public:
+    McRagnarosRangedSpacingTrigger(PlayerbotAI* botAI)
+        : Trigger(botAI, "mc ragnaros ranged spacing", MoltenCoreHelpers::RAGNAROS_SPACING_CHECK_MS) {}
     bool IsActive() override;
 };
 

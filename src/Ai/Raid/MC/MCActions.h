@@ -12,6 +12,7 @@
 #include "PlayerbotAI.h"
 #include "Playerbots.h"
 #include "RagnarosKnockback.h"
+#include "RagnarosSpacing.h"
 
 class McMoveFromGroupAction : public MovementAction
 {
@@ -128,6 +129,20 @@ public:
 
 private:
     char const* TauntSpell(Unit* boss);
+};
+
+// A ranged bot or a healer steps off a Lava Burst vent, out of Ragnaros' melee reach and away from other raiders.
+class McRagnarosRangedSpacingAction : public MovementAction
+{
+public:
+    McRagnarosRangedSpacingAction(PlayerbotAI* botAI, std::string const name = "mc ragnaros ranged spacing")
+        : MovementAction(botAI, name) {}
+    bool Execute(Event event) override;
+
+    // Fills the limits and the other raiders' spots for a ranged bot or a healer while Ragnaros is up. Returns false
+    // for tanks and melee, who are never moved by the spacing, and while he is submerged.
+    static bool ReadSpacing(Player* bot, Unit* boss, MoltenCoreHelpers::RagnarosRangedSpacing::Limits& limits,
+                            std::vector<MoltenCoreHelpers::RagnarosPoint>& others);
 };
 
 #endif

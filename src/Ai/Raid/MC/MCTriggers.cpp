@@ -5,9 +5,11 @@
  */
 
 #include "MCTriggers.h"
+#include "MCActions.h"
 #include "MCHelpers.h"
 #include "MotionMaster.h"
 #include "RagnarosKnockback.h"
+#include "RagnarosSpacing.h"
 #include "SharedDefines.h"
 #include "SpellAuras.h"
 
@@ -75,6 +77,25 @@ bool McRagnarosTankTakeOverTrigger::IsActive()
     Unit* victim = boss->GetVictim();
     return RagnarosTankTaunt::ShouldTakeOver(victim != nullptr, victim == bot, boss->IsWithinMeleeRange(bot),
                                              victim && boss->IsWithinMeleeRange(victim));
+}
+
+bool McRagnarosRangedSpacingTrigger::IsActive()
+{
+    // Cheap role check before the boss lookup and the group scan.
+    if (!PlayerbotAI::IsRanged(bot) || PlayerbotAI::IsTank(bot))
+        return false;
+
+    // A knockback flight is not the time to pick a spot; the lava escape handles a landing in the lava.
+    if (bot->GetMotionMaster()->GetMotionSlotType(MOTION_SLOT_CONTROLLED) != NULL_MOTION_TYPE || IsInMagma(bot))
+        return false;
+
+    Unit* boss = AI_VALUE2(Unit*, "find target", "ragnaros");
+    RagnarosRangedSpacing::Limits limits{};
+    std::vector<RagnarosPoint> others;
+    if (!McRagnarosRangedSpacingAction::ReadSpacing(bot, boss, limits, others))
+        return false;
+
+    return RagnarosRangedSpacing::NeedsMove({bot->GetPositionX(), bot->GetPositionY()}, limits, others);
 }
 
 bool McGolemaggMagmaSplashTrigger::IsActive()
