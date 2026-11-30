@@ -75,6 +75,14 @@ public:
     bool IsActive() override;
 };
 
+// A tank thrown out of Ragnaros' melee range who can close the gap with Charge, Intercept or Feral Charge
+class McRagnarosTankReturnTrigger : public Trigger
+{
+public:
+    McRagnarosTankReturnTrigger(PlayerbotAI* botAI) : Trigger(botAI, "mc ragnaros tank return") {}
+    bool IsActive() override;
+};
+
 class McGolemaggMagmaSplashTrigger : public Trigger
 {
 public:

@@ -35,6 +35,7 @@ public:
         creators["mc in lava"] = &RaidMcTriggerContext::in_lava;
         creators["mc golemagg magma splash"] = &RaidMcTriggerContext::golemagg_magma_splash;
         creators["mc golemagg is healer"] = &RaidMcTriggerContext::golemagg_is_healer;
+        creators["mc ragnaros tank return"] = &RaidMcTriggerContext::ragnaros_tank_return;
     }
 
 private:
@@ -57,6 +58,7 @@ private:
     static Trigger* in_lava(PlayerbotAI* botAI) { return new McInLavaTrigger(botAI); }
     static Trigger* golemagg_magma_splash(PlayerbotAI* botAI) { return new McGolemaggMagmaSplashTrigger(botAI); }
     static Trigger* golemagg_is_healer(PlayerbotAI* botAI) { return new McGolemaggIsHealerTrigger(botAI); }
+    static Trigger* ragnaros_tank_return(PlayerbotAI* botAI) { return new McRagnarosTankReturnTrigger(botAI); }
 };
 
 #endif

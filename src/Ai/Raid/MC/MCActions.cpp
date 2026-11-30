@@ -5,6 +5,7 @@
  */
 
 #include "MCActions.h"
+#include "Log.h"
 #include "MCHelpers.h"
 #include "Playerbots.h"
 #include "RtiTargetValue.h"
@@ -338,5 +339,52 @@ bool McCoreHoundMarkAction::Execute(Event /*event*/)
         return false;
 
     bot->GetGroup()->SetTargetIcon(RtiTargetValue::skullIndex, bot->GetGUID(), target->GetGUID());
+    return true;
+}
+
+RagnarosCloser McRagnarosTankReturnAction::PickCloser(Unit* boss)
+{
+    ShapeshiftForm const form = bot->GetShapeshiftForm();
+    switch (bot->getClass())
+    {
+        case CLASS_WARRIOR:
+        {
+            bool const hasWarbringer = bot->HasSpell(SPELL_WARBRINGER);
+            bool const charge = RagnarosTankCloser::WarriorCloserUsable(botAI->CanCastSpell("charge", boss),
+                                                                        hasWarbringer, form == FORM_BATTLESTANCE);
+            bool const intercept = RagnarosTankCloser::WarriorCloserUsable(botAI->CanCastSpell("intercept", boss),
+                                                                           hasWarbringer, form == FORM_BERSERKERSTANCE);
+            return RagnarosTankCloser::Pick(charge, false, intercept);
+        }
+        case CLASS_DRUID:
+        {
+            bool const bear = form == FORM_BEAR || form == FORM_DIREBEAR;
+            return RagnarosTankCloser::Pick(false, bear && botAI->CanCastSpell("feral charge - bear", boss), false);
+        }
+        default:
+            // A paladin or death knight tank has no closer here and runs back.
+            return RagnarosCloser::None;
+    }
+}
+
+bool McRagnarosTankReturnAction::isUseful()
+{
+    Unit* boss = AI_VALUE2(Unit*, "find target", "ragnaros");
+    return boss && PickCloser(boss) != RagnarosCloser::None;
+}
+
+bool McRagnarosTankReturnAction::Execute(Event /*event*/)
+{
+    Unit* boss = AI_VALUE2(Unit*, "find target", "ragnaros");
+    if (!boss)
+        return false;
+
+    char const* spell = RagnarosTankCloser::SpellName(PickCloser(boss));
+    float const distance = bot->GetDistance(boss);
+    if (!spell || !botAI->CastSpell(spell, boss))
+        return false;
+
+    LOG_INFO("playerbots", "[MC] ragnaros knockback: tank {} returns by {} from {:.1f} yd", bot->GetName(), spell,
+             distance);
     return true;
 }
