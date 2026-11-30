@@ -9,6 +9,7 @@
 #include "ChooseTargetActions.h"
 #include "DKActions.h"
 #include "DruidActions.h"
+#include "DruidBearActions.h"
 #include "GenericSpellActions.h"
 #include "HunterActions.h"
 #include "Log.h"
@@ -176,6 +177,25 @@ static uint32 CountMeleeDpsOutOfRange(Player* bot, Unit* boss)
     return count;
 }
 
+static bool IsSingleTargetTaunt(Action* action)
+{
+    return dynamic_cast<CastTauntAction*>(action) || dynamic_cast<CastGrowlAction*>(action) ||
+           dynamic_cast<CastHandOfReckoningAction*>(action) || dynamic_cast<CastDarkCommandAction*>(action);
+}
+
+// A tank out of melee range keeps its taunt off Ragnaros while another tank holds him in melee.
+bool RagnarosKnockbackMultiplier::HoldsTaunt(Unit* boss, Action* action)
+{
+    if (!IsSingleTargetTaunt(action) || AI_VALUE(Unit*, "current target") != boss)
+        return false;
+
+    Unit* victim = boss->GetVictim();
+    Player* victimPlayer = victim ? victim->ToPlayer() : nullptr;
+    return RagnarosTankTaunt::HoldTaunt(boss->IsWithinMeleeRange(bot),
+                                        victimPlayer && victimPlayer != bot && PlayerbotAI::IsTank(victimPlayer),
+                                        victim && boss->IsWithinMeleeRange(victim));
+}
+
 static bool IsEngageAction(Action* action)
 {
     return dynamic_cast<AttackAction*>(action) || dynamic_cast<ReachMeleeAction*>(action) ||
@@ -208,7 +228,7 @@ float RagnarosKnockbackMultiplier::GetValue(Action* action)
     if (PlayerbotAI::IsTank(bot))
     {
         TrackTankReturn(boss);
-        return 1.0f;
+        return HoldsTaunt(boss, action) ? 0.0f : 1.0f;
     }
 
     bool const mustWait =

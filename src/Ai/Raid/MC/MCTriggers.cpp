@@ -63,6 +63,20 @@ bool McRagnarosTankReturnTrigger::IsActive()
                                            bot->GetDistance(boss));
 }
 
+bool McRagnarosTankTakeOverTrigger::IsActive()
+{
+    if (!PlayerbotAI::IsTank(bot))
+        return false;
+
+    Unit* boss = AI_VALUE2(Unit*, "find target", "ragnaros");
+    if (!boss || !boss->IsAlive() || boss->HasUnitFlag(UNIT_FLAG_NON_ATTACKABLE))
+        return false;
+
+    Unit* victim = boss->GetVictim();
+    return RagnarosTankTaunt::ShouldTakeOver(victim != nullptr, victim == bot, boss->IsWithinMeleeRange(bot),
+                                             victim && boss->IsWithinMeleeRange(victim));
+}
+
 bool McGolemaggMagmaSplashTrigger::IsActive()
 {
     if (PlayerbotAI::IsTank(bot))
