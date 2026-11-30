@@ -9,6 +9,7 @@
 #include "MCHelpers.h"
 #include "Playerbots.h"
 #include "RtiTargetValue.h"
+#include "TravelMgr.h"
 #include <algorithm>
 
 static constexpr float LIVING_BOMB_DISTANCE = 20.0f;
@@ -434,4 +435,86 @@ bool McRagnarosTankTakeOverAction::Execute(Event /*event*/)
     LOG_INFO("playerbots", "[MC] ragnaros knockback: tank {} takes over with {} while {} is out of melee range",
              bot->GetName(), spell, victim->GetName());
     return true;
+}
+
+bool McRagnarosRangedSpacingAction::ReadSpacing(Player* bot, Unit* boss, RagnarosRangedSpacing::Limits& limits,
+                                                std::vector<RagnarosPoint>& others)
+{
+    // Tanks and melee stay on the boss: Magma Blast only fires while nobody is in his melee range.
+    if (!PlayerbotAI::IsRanged(bot) || PlayerbotAI::IsTank(bot))
+        return false;
+
+    // Submerged, Ragnaros cannot be attacked and the Sons of Flame are the fight.
+    if (!boss || !boss->IsAlive() || boss->HasUnitFlag(UNIT_FLAG_NON_ATTACKABLE))
+        return false;
+
+    // A healer keeps the tank in heal reach. The victim is whoever Ragnaros is hitting.
+    Unit* victim = PlayerbotAI::IsHeal(bot) ? boss->GetVictim() : nullptr;
+    bool const hasAnchor = victim && victim != bot && victim->IsPlayer();
+    RagnarosPoint const anchor =
+        hasAnchor ? RagnarosPoint{victim->GetPositionX(), victim->GetPositionY()} : RagnarosPoint{0.0f, 0.0f};
+    limits = RagnarosRangedSpacing::MakeLimits({boss->GetPositionX(), boss->GetPositionY()}, boss->GetCombatReach(),
+                                               hasAnchor, anchor);
+
+    others.clear();
+    if (Group* group = bot->GetGroup())
+    {
+        for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+        {
+            Player* member = ref->GetSource();
+            if (!member || member == bot || !member->IsAlive() || !member->IsInMap(bot))
+                continue;
+            others.push_back({member->GetPositionX(), member->GetPositionY()});
+        }
+    }
+    return true;
+}
+
+bool McRagnarosRangedSpacingAction::Execute(Event /*event*/)
+{
+    Unit* boss = AI_VALUE2(Unit*, "find target", "ragnaros");
+    RagnarosRangedSpacing::Limits limits{};
+    std::vector<RagnarosPoint> others;
+    if (!ReadSpacing(bot, boss, limits, others))
+        return false;
+
+    RagnarosPoint const current{bot->GetPositionX(), bot->GetPositionY()};
+    std::vector<RagnarosPoint> const candidates = RagnarosRangedSpacing::Candidates(current, limits);
+    std::vector<std::size_t> const order = RagnarosRangedSpacing::Rank(current, candidates, limits, others);
+
+    // A path search per spot is the costly part, so only the best few are tried.
+    constexpr std::size_t MAX_SPOTS_TRIED = 6;
+    Map* map = bot->GetMap();
+    WorldPosition botPosition(bot);
+    std::size_t tried = 0;
+    for (std::size_t index : order)
+    {
+        if (tried++ >= MAX_SPOTS_TRIED)
+            break;
+
+        RagnarosPoint const spot = candidates[index];
+        float const z = bot->GetMapHeight(spot.x, spot.y, bot->GetPositionZ());
+        if (z == INVALID_HEIGHT || z == VMAP_INVALID_HEIGHT_VALUE)
+            continue;
+
+        // The platform is ringed by lava; a spot in it is never a place to stand.
+        LiquidData const liquid =
+            map->GetLiquidData(bot->GetPhaseMask(), spot.x, spot.y, z, bot->GetCollisionHeight(), {});
+        if ((liquid.Flags & MAP_LIQUID_TYPE_MAGMA) &&
+            (liquid.Status & (LIQUID_MAP_WATER_WALK | LIQUID_MAP_IN_WATER | LIQUID_MAP_UNDER_WATER)))
+            continue;
+
+        if (!boss->IsWithinLOS(spot.x, spot.y, z + bot->GetCollisionHeight()))
+            continue;
+
+        WorldPosition const point(bot->GetMapId(), spot.x, spot.y, z);
+        if (!botPosition.canPathTo(point, bot))
+            continue;
+
+        LOG_DEBUG("playerbots", "[MC] ragnaros spacing: {} moves {:.1f} yd, nearest vent {:.1f} yd", bot->GetName(),
+                  RagnarosDistance(current, spot), RagnarosRangedSpacing::NearestVent(spot));
+        return MoveTo(bot->GetMapId(), spot.x, spot.y, z, false, false, false, false, MovementPriority::MOVEMENT_COMBAT,
+                      true, false);
+    }
+    return false;
 }
