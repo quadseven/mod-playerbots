@@ -86,6 +86,9 @@ void RaidMcStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(
         new TriggerNode("mc ragnaros fire resistance",
                         { NextAction("mc ragnaros fire resistance", ACTION_RAID) }));
+    triggers.push_back(
+        new TriggerNode("mc ragnaros tank return",
+                        { NextAction("mc ragnaros tank return", ACTION_RAID) }));
 
     // Trash
     triggers.push_back(
