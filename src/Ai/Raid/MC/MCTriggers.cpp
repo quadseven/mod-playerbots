@@ -10,6 +10,7 @@
 #include "MotionMaster.h"
 #include "RagnarosKnockback.h"
 #include "RagnarosSpacing.h"
+#include "RagnarosSubmerge.h"
 #include "SharedDefines.h"
 #include "SpellAuras.h"
 
@@ -102,6 +103,27 @@ bool McRagnarosSonsPickupTrigger::IsActive()
 {
     // The share and the pickup are worked out in the action's isUseful().
     return PlayerbotAI::IsTank(bot) && AI_VALUE2(Unit*, "find target", "son of flame");
+}
+
+bool McRagnarosSubmergeSpacingTrigger::IsActive()
+{
+    // Cheap role check before the boss lookup and the scans.
+    if (!RagnarosSubmergeSpacing::KeepsOffSons(PlayerbotAI::IsTank(bot), PlayerbotAI::IsHeal(bot),
+                                               PlayerbotAI::IsRanged(bot), bot->getPowerType() == POWER_MANA))
+        return false;
+
+    // A knockback flight is not the time to pick a spot; the lava escape handles a landing in the lava.
+    if (bot->GetMotionMaster()->GetMotionSlotType(MOTION_SLOT_CONTROLLED) != NULL_MOTION_TYPE || IsInMagma(bot))
+        return false;
+
+    Unit* boss = AI_VALUE2(Unit*, "find target", "ragnaros");
+    bool toRamp = false;
+    std::vector<RagnarosPoint> sons;
+    std::vector<RagnarosPoint> others;
+    if (!McRagnarosSubmergeSpacingAction::ReadSubmerge(botAI, bot, boss, toRamp, sons, others))
+        return false;
+
+    return RagnarosSubmergeSpacing::NeedsMove({bot->GetPositionX(), bot->GetPositionY()}, toRamp, sons);
 }
 
 bool McRagnarosWallSpotTrigger::IsActive()
