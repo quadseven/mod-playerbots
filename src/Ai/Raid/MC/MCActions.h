@@ -14,6 +14,7 @@
 #include "RagnarosKnockback.h"
 #include "RagnarosSons.h"
 #include "RagnarosSpacing.h"
+#include "RagnarosWallSpot.h"
 
 class McMoveFromGroupAction : public MovementAction
 {
@@ -157,6 +158,26 @@ public:
 
 private:
     Unit* PickSon();
+};
+
+// The main tank stands with rock right behind it, so a knockback stops against the rock inside Ragnaros' melee range.
+class McRagnarosWallSpotAction : public MovementAction
+{
+public:
+    McRagnarosWallSpotAction(PlayerbotAI* botAI, std::string const name = "mc ragnaros wall spot")
+        : MovementAction(botAI, name) {}
+    bool isUseful() override;
+    bool Execute(Event event) override;
+
+private:
+    // Probes the floor around Ragnaros once per encounter; he is rooted, so the answer does not change.
+    bool FindSpot(Unit* boss);
+
+    ObjectGuid _bossGuid;
+    bool _found = false;
+    float _spotX = 0.0f;
+    float _spotY = 0.0f;
+    float _spotZ = 0.0f;
 };
 
 #endif
