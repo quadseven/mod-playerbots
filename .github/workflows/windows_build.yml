@@ -31,7 +31,12 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: 'mod-playerbots/azerothcore-wotlk'
-          ref: ${{ (github.base_ref || github.ref_name) == 'test-staging' && 'test-staging' || 'Playerbot' }}
+          # In this fork, master is cut from the upstream module release merged on
+          # 2026-09-20 (7bae1b5c), which was built against this core commit (core
+          # Playerbot merge #254, the same day). Pin it so master builds against the
+          # core it was written for instead of a moving tip. Upstream and other
+          # branches keep the original choice.
+          ref: ${{ github.repository != 'mod-playerbots/mod-playerbots' && (github.base_ref || github.ref_name) == 'master' && '7f12e89ee5f467a50e62eba1d525eac7dc953d03' || ((github.base_ref || github.ref_name) == 'test-staging' && 'test-staging' || 'Playerbot') }}
           path: a
 
       - name: Checkout Playerbot Module
