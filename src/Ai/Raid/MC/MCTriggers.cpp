@@ -104,6 +104,22 @@ bool McRagnarosSonsPickupTrigger::IsActive()
     return PlayerbotAI::IsTank(bot) && AI_VALUE2(Unit*, "find target", "son of flame");
 }
 
+bool McRagnarosWallSpotTrigger::IsActive()
+{
+    if (!PlayerbotAI::IsMainTank(bot))
+        return false;
+
+    Unit* boss = AI_VALUE2(Unit*, "find target", "ragnaros");
+    if (!boss || !boss->IsAlive() || boss->HasUnitFlag(UNIT_FLAG_NON_ATTACKABLE))
+        return false;
+
+    // Only a tank who holds him walks to the wall, and never mid-flight or in lava. Whether a spot exists is worked
+    // out once in the action's isUseful().
+    if (bot->GetMotionMaster()->GetMotionSlotType(MOTION_SLOT_CONTROLLED) != NULL_MOTION_TYPE || IsInMagma(bot))
+        return false;
+    return boss->GetVictim() == bot && boss->IsWithinMeleeRange(bot);
+}
+
 bool McGolemaggMagmaSplashTrigger::IsActive()
 {
     if (PlayerbotAI::IsTank(bot))

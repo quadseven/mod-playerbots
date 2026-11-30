@@ -39,6 +39,7 @@ public:
         creators["mc ragnaros tank take over"] = &RaidMcTriggerContext::ragnaros_tank_take_over;
         creators["mc ragnaros ranged spacing"] = &RaidMcTriggerContext::ragnaros_ranged_spacing;
         creators["mc ragnaros sons pickup"] = &RaidMcTriggerContext::ragnaros_sons_pickup;
+        creators["mc ragnaros wall spot"] = &RaidMcTriggerContext::ragnaros_wall_spot;
     }
 
 private:
@@ -65,6 +66,7 @@ private:
     static Trigger* ragnaros_tank_take_over(PlayerbotAI* botAI) { return new McRagnarosTankTakeOverTrigger(botAI); }
     static Trigger* ragnaros_ranged_spacing(PlayerbotAI* botAI) { return new McRagnarosRangedSpacingTrigger(botAI); }
     static Trigger* ragnaros_sons_pickup(PlayerbotAI* botAI) { return new McRagnarosSonsPickupTrigger(botAI); }
+    static Trigger* ragnaros_wall_spot(PlayerbotAI* botAI) { return new McRagnarosWallSpotTrigger(botAI); }
 };
 
 #endif
