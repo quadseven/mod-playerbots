@@ -117,4 +117,17 @@ private:
     MoltenCoreHelpers::RagnarosCloser PickCloser(Unit* boss);
 };
 
+// A tank in melee range taunts Ragnaros off a victim who was thrown out of it.
+class McRagnarosTankTakeOverAction : public Action
+{
+public:
+    McRagnarosTankTakeOverAction(PlayerbotAI* botAI, std::string const name = "mc ragnaros tank take over")
+        : Action(botAI, name) {}
+    bool isUseful() override;
+    bool Execute(Event event) override;
+
+private:
+    char const* TauntSpell(Unit* boss);
+};
+
 #endif

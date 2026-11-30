@@ -42,6 +42,7 @@ public:
 
 private:
     void TrackTankReturn(Unit* boss);
+    bool HoldsTaunt(Unit* boss, Action* action);
 
     MoltenCoreHelpers::RagnarosMeleeHold _hold;
     MoltenCoreHelpers::RagnarosTankReturn _tankReturn;

@@ -388,3 +388,50 @@ bool McRagnarosTankReturnAction::Execute(Event /*event*/)
              distance);
     return true;
 }
+
+char const* McRagnarosTankTakeOverAction::TauntSpell(Unit* boss)
+{
+    // Single target taunts only. Each has its own form or stance, which the cast check alone lets through.
+    ShapeshiftForm const form = bot->GetShapeshiftForm();
+    char const* spell = nullptr;
+    switch (bot->getClass())
+    {
+        case CLASS_WARRIOR:
+            spell = form == FORM_DEFENSIVESTANCE ? "taunt" : nullptr;
+            break;
+        case CLASS_DRUID:
+            spell = (form == FORM_BEAR || form == FORM_DIREBEAR) ? "growl" : nullptr;
+            break;
+        case CLASS_PALADIN:
+            spell = "hand of reckoning";
+            break;
+        case CLASS_DEATH_KNIGHT:
+            spell = "dark command";
+            break;
+        default:
+            break;
+    }
+    return (spell && botAI->CanCastSpell(spell, boss)) ? spell : nullptr;
+}
+
+bool McRagnarosTankTakeOverAction::isUseful()
+{
+    Unit* boss = AI_VALUE2(Unit*, "find target", "ragnaros");
+    return boss && TauntSpell(boss);
+}
+
+bool McRagnarosTankTakeOverAction::Execute(Event /*event*/)
+{
+    Unit* boss = AI_VALUE2(Unit*, "find target", "ragnaros");
+    if (!boss)
+        return false;
+
+    Unit* victim = boss->GetVictim();
+    char const* spell = TauntSpell(boss);
+    if (!victim || !spell || !botAI->CastSpell(spell, boss))
+        return false;
+
+    LOG_INFO("playerbots", "[MC] ragnaros knockback: tank {} takes over with {} while {} is out of melee range",
+             bot->GetName(), spell, victim->GetName());
+    return true;
+}

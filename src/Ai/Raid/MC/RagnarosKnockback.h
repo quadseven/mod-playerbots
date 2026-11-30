@@ -163,6 +163,27 @@ public:
         return nullptr;
     }
 };
+
+// Taunts around a knockback. Ragnaros keeps an out of range victim until another target passes 110% of its threat
+// in melee or 130% anywhere, so after a knockback the boss stays on the thrown tank and the Magma Blast timer runs. A
+// taunt is taken first in that comparison and fixes the boss on the taunter wherever the taunter stands.
+class RagnarosTankTaunt
+{
+public:
+    // A tank in melee range takes Ragnaros from a victim outside it, before Magma Blast lands on that victim.
+    static bool ShouldTakeOver(bool hasVictim, bool isVictim, bool inMeleeRange, bool victimInMeleeRange)
+    {
+        return hasVictim && !isVictim && inMeleeRange && !victimInMeleeRange;
+    }
+
+    // A tank outside melee range does not taunt Ragnaros away from a tank who holds him in melee, because the taunt
+    // would fix him on a target he cannot hit and start the Magma Blast timer. A taunt off a non-tank still goes out,
+    // since a Blast on a tank is better than his melee on anyone else.
+    static bool HoldTaunt(bool inMeleeRange, bool victimIsTank, bool victimInMeleeRange)
+    {
+        return !inMeleeRange && victimIsTank && victimInMeleeRange;
+    }
+};
 }  // namespace MoltenCoreHelpers
 
 #endif
