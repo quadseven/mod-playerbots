@@ -34,6 +34,21 @@ jobs:
           # branches keep the original choice.
           ref: ${{ github.repository != 'mod-playerbots/mod-playerbots' && (github.base_ref || github.ref_name) == 'master' && '7f12e89ee5f467a50e62eba1d525eac7dc953d03' || ((github.base_ref || github.ref_name) == 'test-staging' && 'test-staging' || 'Playerbot') }}
 
+      - name: Backport core link fix to the pinned core
+        # The pinned core misses an #include that core commit 48cacade9 (#28138)
+        # added later. Without it Apple's linker cannot find
+        # PlayerSearcher<AnyPlayerInObjectRangeCheck>::Visit from brewfest.cpp.
+        # Apply the same one-line fix when the file lacks it.
+        if: github.repository != 'mod-playerbots/mod-playerbots' && (github.base_ref || github.ref_name) == 'master'
+        run: |
+          f=src/server/scripts/Events/brewfest.cpp
+          if ! grep -q '#include "GridNotifiersImpl.h"' "$f"; then
+            sed -i '' 's|^#include "GridNotifiers.h"$|#include "GridNotifiers.h"\
+          #include "GridNotifiersImpl.h"|' "$f"
+            grep -n 'GridNotifiers' "$f"
+            grep -q '#include "GridNotifiersImpl.h"' "$f"
+          fi
+
       - name: Checkout Playerbot Module
         uses: actions/checkout@v7
         with:
