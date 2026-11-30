@@ -83,6 +83,14 @@ public:
     bool IsActive() override;
 };
 
+// A tank in Ragnaros' melee range while his victim is outside it
+class McRagnarosTankTakeOverTrigger : public Trigger
+{
+public:
+    McRagnarosTankTakeOverTrigger(PlayerbotAI* botAI) : Trigger(botAI, "mc ragnaros tank take over") {}
+    bool IsActive() override;
+};
+
 class McGolemaggMagmaSplashTrigger : public Trigger
 {
 public:

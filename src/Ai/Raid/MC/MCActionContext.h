@@ -37,6 +37,7 @@ public:
         creators["mc golemagg back off"] = &RaidMcActionContext::golemagg_back_off;
         creators["mc golemagg healer position"] = &RaidMcActionContext::golemagg_healer_position;
         creators["mc ragnaros tank return"] = &RaidMcActionContext::ragnaros_tank_return;
+        creators["mc ragnaros tank take over"] = &RaidMcActionContext::ragnaros_tank_take_over;
     }
 
 private:
@@ -60,6 +61,7 @@ private:
     static Action* golemagg_back_off(PlayerbotAI* botAI) { return new McGolemaggBackOffAction(botAI); }
     static Action* golemagg_healer_position(PlayerbotAI* botAI) { return new McGolemaggHealerPositionAction(botAI); }
     static Action* ragnaros_tank_return(PlayerbotAI* botAI) { return new McRagnarosTankReturnAction(botAI); }
+    static Action* ragnaros_tank_take_over(PlayerbotAI* botAI) { return new McRagnarosTankTakeOverAction(botAI); }
 };
 
 #endif
