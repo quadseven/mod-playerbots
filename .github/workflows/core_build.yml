@@ -2,9 +2,9 @@ name: ubuntu-build
 
 on:
   push:
-    branches: [ "master", "test-staging" ]
+    branches: [ "master", "test-staging", "rebase-2026-10-19" ]
   pull_request:
-    branches: [ "master", "test-staging" ]
+    branches: [ "master", "test-staging", "rebase-2026-10-19" ]
 
 concurrency:
   group: "core-build-${{ github.event.pull_request.number }}"
