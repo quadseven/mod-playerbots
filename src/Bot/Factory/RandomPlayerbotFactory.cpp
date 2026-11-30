@@ -124,22 +124,22 @@ Player* RandomPlayerbotFactory::CreateRandomBot(WorldSession* session, uint8 cls
     std::vector<std::pair<uint8, uint8>> faces, hairs;
     for (CharSectionsEntry const* charSection : sCharSectionsStore)
     {
-        if (charSection->RaceID != race || charSection->SexID != gender)
+        if (charSection->Race != race || charSection->Gender != gender)
             continue;
 
-        switch (charSection->BaseSection)
+        switch (charSection->GenType)
         {
             case SECTION_TYPE_SKIN:
-                skinColors.push_back(charSection->ColorIndex);
+                skinColors.push_back(charSection->Color);
                 break;
             case SECTION_TYPE_FACE:
-                faces.push_back(std::pair<uint8, uint8>(charSection->VariationIndex, charSection->ColorIndex));
+                faces.push_back(std::pair<uint8, uint8>(charSection->Type, charSection->Color));
                 break;
             case SECTION_TYPE_FACIAL_HAIR:
-                facialHairTypes.push_back(charSection->VariationIndex);
+                facialHairTypes.push_back(charSection->Type);
                 break;
             case SECTION_TYPE_HAIR:
-                hairs.push_back(std::pair<uint8, uint8>(charSection->VariationIndex, charSection->ColorIndex));
+                hairs.push_back(std::pair<uint8, uint8>(charSection->Type, charSection->Color));
                 break;
         }
     }

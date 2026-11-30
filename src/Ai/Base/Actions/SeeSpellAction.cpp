@@ -100,9 +100,9 @@ bool SeeSpellAction::Execute(Event event)
     if (nextAction.empty())
     {
         if (!inRange && selected)
-            bot->SendPlaySpellVisual(6372);
+            master->SendPlaySpellVisual(bot->GetGUID(), 6372);
         else if (inRange && !selected)
-            bot->SendPlaySpellVisual(5036);
+            master->SendPlaySpellVisual(bot->GetGUID(), 5036);
 
         SET_AI_VALUE(bool, "RTSC selected", inRange);
 
@@ -146,10 +146,11 @@ bool SeeSpellAction::Execute(Event event)
 
 bool SeeSpellAction::SelectSpell(WorldPosition& spellPosition)
 {
+    Player* master = botAI->GetMaster();
     if (spellPosition.distance(bot) <= 5 || AI_VALUE(bool, "RTSC selected"))
     {
         SET_AI_VALUE(bool, "RTSC selected", true);
-        bot->SendPlaySpellVisual(5036);
+        master->SendPlaySpellVisual(bot->GetGUID(), 5036);
     }
 
     return true;
