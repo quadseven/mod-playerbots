@@ -95,6 +95,9 @@ void RaidMcStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(
         new TriggerNode("mc ragnaros ranged spacing",
                         { NextAction("mc ragnaros ranged spacing", ACTION_RAID) }));
+    triggers.push_back(
+        new TriggerNode("mc ragnaros sons pickup",
+                        { NextAction("mc ragnaros sons pickup", ACTION_RAID) }));
 
     // Trash
     triggers.push_back(

@@ -518,3 +518,100 @@ bool McRagnarosRangedSpacingAction::Execute(Event /*event*/)
     }
     return false;
 }
+
+// The bot's place among the living tanks, the main tank first and then the others in group order, so every tank
+// deals the Sons out the same way.
+static bool LivingTankOrder(Player* bot, std::size_t& index, std::size_t& count, bool& mainTankAlive)
+{
+    Group* group = bot->GetGroup();
+    if (!group || !bot->IsAlive() || !PlayerbotAI::IsTank(bot))
+        return false;
+
+    ObjectGuid const mainTankGuid = PlayerbotAI::GetMainTankGuid(group);
+    count = 0;
+    mainTankAlive = false;
+    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+    {
+        Player* member = ref->GetSource();
+        if (!member || !member->IsAlive() || !PlayerbotAI::IsTank(member))
+            continue;
+        ++count;
+        mainTankAlive = mainTankAlive || member->GetGUID() == mainTankGuid;
+    }
+
+    if (mainTankAlive && bot->GetGUID() == mainTankGuid)
+    {
+        index = 0;
+        return true;
+    }
+
+    index = mainTankAlive ? 1 : 0;
+    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+    {
+        Player* member = ref->GetSource();
+        if (!member || !member->IsAlive() || !PlayerbotAI::IsTank(member) || member->GetGUID() == mainTankGuid)
+            continue;
+        if (member == bot)
+            return true;
+        ++index;
+    }
+    return false;
+}
+
+Unit* McRagnarosSonsPickupAction::PickSon()
+{
+    std::size_t tankIndex = 0;
+    std::size_t tankCount = 0;
+    bool mainTankAlive = false;
+    if (!LivingTankOrder(bot, tankIndex, tankCount, mainTankAlive))
+        return nullptr;
+
+    // Sons can outlive the submerge. Once Ragnaros is back up, the main tank stays on him and the other tanks deal
+    // the Sons out among themselves.
+    Unit* boss = AI_VALUE2(Unit*, "find target", "ragnaros");
+    if (mainTankAlive && boss && boss->IsAlive() && !boss->HasUnitFlag(UNIT_FLAG_NON_ATTACKABLE))
+    {
+        if (tankIndex == 0)
+            return nullptr;
+        --tankIndex;
+        --tankCount;
+    }
+
+    std::vector<RagnarosSon> sons;
+    std::vector<Unit*> units;
+    for (ObjectGuid const guid : AI_VALUE(GuidVector, "possible targets no los"))
+    {
+        Unit* unit = botAI->GetUnit(guid);
+        if (!unit || !unit->IsAlive() || unit->GetEntry() != NPC_SON_OF_FLAME)
+            continue;
+
+        Unit* victim = unit->GetVictim();
+        Player* victimPlayer = victim ? victim->ToPlayer() : nullptr;
+        sons.push_back({guid.GetCounter(), victimPlayer && PlayerbotAI::IsTank(victimPlayer), victim == bot,
+                        bot->GetDistance(unit)});
+        units.push_back(unit);
+    }
+
+    int const pick = RagnarosSonsPickup::Pick(sons, tankIndex, tankCount);
+    return pick == RagnarosSonsPickup::NONE ? nullptr : units[pick];
+}
+
+bool McRagnarosSonsPickupAction::isUseful() { return PickSon() != nullptr; }
+
+bool McRagnarosSonsPickupAction::Execute(Event event)
+{
+    Unit* son = PickSon();
+    if (!son)
+        return false;
+
+    if (bot->GetVictim() != son)
+    {
+        Unit* victim = son->GetVictim();
+        LOG_INFO("playerbots", "[MC] ragnaros sons: tank {} picks up a Son of Flame from {}", bot->GetName(),
+                 victim ? victim->GetName() : "nobody");
+        return Attack(son);
+    }
+
+    // Already on it: a taunt takes it off whoever it is hitting.
+    return botAI->DoSpecificAction("taunt spell", event, true);
+}

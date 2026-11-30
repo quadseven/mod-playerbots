@@ -12,6 +12,7 @@
 #include "PlayerbotAI.h"
 #include "Playerbots.h"
 #include "RagnarosKnockback.h"
+#include "RagnarosSons.h"
 #include "RagnarosSpacing.h"
 
 class McMoveFromGroupAction : public MovementAction
@@ -143,6 +144,19 @@ public:
     // for tanks and melee, who are never moved by the spacing, and while he is submerged.
     static bool ReadSpacing(Player* bot, Unit* boss, MoltenCoreHelpers::RagnarosRangedSpacing::Limits& limits,
                             std::vector<MoltenCoreHelpers::RagnarosPoint>& others);
+};
+
+// A tank picks up its share of the Sons of Flame while Ragnaros is submerged.
+class McRagnarosSonsPickupAction : public AttackAction
+{
+public:
+    McRagnarosSonsPickupAction(PlayerbotAI* botAI, std::string const name = "mc ragnaros sons pickup")
+        : AttackAction(botAI, name) {}
+    bool isUseful() override;
+    bool Execute(Event event) override;
+
+private:
+    Unit* PickSon();
 };
 
 #endif

@@ -101,6 +101,14 @@ public:
     bool IsActive() override;
 };
 
+// A tank while the Sons of Flame are up
+class McRagnarosSonsPickupTrigger : public Trigger
+{
+public:
+    McRagnarosSonsPickupTrigger(PlayerbotAI* botAI) : Trigger(botAI, "mc ragnaros sons pickup") {}
+    bool IsActive() override;
+};
+
 class McGolemaggMagmaSplashTrigger : public Trigger
 {
 public:

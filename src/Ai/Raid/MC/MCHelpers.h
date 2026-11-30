@@ -19,6 +19,9 @@ enum MoltenCoreNPCs
 
     // Core Hound (trash)
     NPC_CORE_HOUND = 11671,
+
+    // Ragnaros: eight spawn each time he submerges
+    NPC_SON_OF_FLAME = 12143,
 };
 enum MoltenCoreSpells
 {
