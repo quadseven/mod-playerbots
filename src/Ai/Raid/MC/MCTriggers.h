@@ -10,6 +10,7 @@
 #include "PlayerbotAI.h"
 #include "Playerbots.h"
 #include "RagnarosSpacing.h"
+#include "RagnarosSubmerge.h"
 #include "Trigger.h"
 
 class McLivingBombDebuffTrigger : public Trigger
@@ -106,6 +107,15 @@ class McRagnarosSonsPickupTrigger : public Trigger
 {
 public:
     McRagnarosSonsPickupTrigger(PlayerbotAI* botAI) : Trigger(botAI, "mc ragnaros sons pickup") {}
+    bool IsActive() override;
+};
+
+// A healer off the ramp, or a healer or ranged mana user near a Son of Flame, while Ragnaros is submerged
+class McRagnarosSubmergeSpacingTrigger : public Trigger
+{
+public:
+    McRagnarosSubmergeSpacingTrigger(PlayerbotAI* botAI)
+        : Trigger(botAI, "mc ragnaros submerge spacing", MoltenCoreHelpers::RAGNAROS_SUBMERGE_CHECK_MS) {}
     bool IsActive() override;
 };
 

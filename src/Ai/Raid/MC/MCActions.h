@@ -14,6 +14,7 @@
 #include "RagnarosKnockback.h"
 #include "RagnarosSons.h"
 #include "RagnarosSpacing.h"
+#include "RagnarosSubmerge.h"
 #include "RagnarosWallSpot.h"
 
 class McMoveFromGroupAction : public MovementAction
@@ -158,6 +159,21 @@ public:
 
 private:
     Unit* PickSon();
+};
+
+// While Ragnaros is submerged, a healer falls back to the ramp and a ranged mana user keeps out of the Sons' mana burn.
+class McRagnarosSubmergeSpacingAction : public MovementAction
+{
+public:
+    McRagnarosSubmergeSpacingAction(PlayerbotAI* botAI, std::string const name = "mc ragnaros submerge spacing")
+        : MovementAction(botAI, name) {}
+    bool Execute(Event event) override;
+
+    // Fills the Sons' and the other raiders' spots while Ragnaros is submerged, and whether the bot heads for the
+    // ramp. Returns false for tanks, melee and bots without mana, and while he is up.
+    static bool ReadSubmerge(PlayerbotAI* botAI, Player* bot, Unit* boss, bool& toRamp,
+                             std::vector<MoltenCoreHelpers::RagnarosPoint>& sons,
+                             std::vector<MoltenCoreHelpers::RagnarosPoint>& others);
 };
 
 // The main tank stands with rock right behind it, so a knockback stops against the rock inside Ragnaros' melee range.

@@ -41,6 +41,7 @@ public:
         creators["mc ragnaros ranged spacing"] = &RaidMcActionContext::ragnaros_ranged_spacing;
         creators["mc ragnaros sons pickup"] = &RaidMcActionContext::ragnaros_sons_pickup;
         creators["mc ragnaros wall spot"] = &RaidMcActionContext::ragnaros_wall_spot;
+        creators["mc ragnaros submerge spacing"] = &RaidMcActionContext::ragnaros_submerge_spacing;
     }
 
 private:
@@ -68,6 +69,7 @@ private:
     static Action* ragnaros_ranged_spacing(PlayerbotAI* botAI) { return new McRagnarosRangedSpacingAction(botAI); }
     static Action* ragnaros_sons_pickup(PlayerbotAI* botAI) { return new McRagnarosSonsPickupAction(botAI); }
     static Action* ragnaros_wall_spot(PlayerbotAI* botAI) { return new McRagnarosWallSpotAction(botAI); }
+    static Action* ragnaros_submerge_spacing(PlayerbotAI* botAI) { return new McRagnarosSubmergeSpacingAction(botAI); }
 };
 
 #endif
