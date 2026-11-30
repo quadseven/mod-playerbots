@@ -6,10 +6,19 @@
 
 #include "MCTriggers.h"
 #include "MCHelpers.h"
+#include "MotionMaster.h"
+#include "RagnarosKnockback.h"
 #include "SharedDefines.h"
 #include "SpellAuras.h"
 
 using namespace MoltenCoreHelpers;
+
+static bool IsInMagma(Player* bot)
+{
+    LiquidData const& liquid = bot->GetLiquidData();
+    return (liquid.Flags & MAP_LIQUID_TYPE_MAGMA) &&
+           (liquid.Status & (LIQUID_MAP_WATER_WALK | LIQUID_MAP_IN_WATER | LIQUID_MAP_UNDER_WATER));
+}
 
 bool McLivingBombDebuffTrigger::IsActive()
 {
@@ -36,11 +45,22 @@ bool McShazzrahRangedTrigger::IsActive()
     return boss && bot->GetDistance2d(boss) < ARCANE_EXPLOSION_DISTANCE;
 }
 
-bool McInLavaTrigger::IsActive()
+bool McInLavaTrigger::IsActive() { return IsInMagma(bot); }
+
+bool McRagnarosTankReturnTrigger::IsActive()
 {
-    LiquidData const& liquid = bot->GetLiquidData();
-    return (liquid.Flags & MAP_LIQUID_TYPE_MAGMA) &&
-           (liquid.Status & (LIQUID_MAP_WATER_WALK | LIQUID_MAP_IN_WATER | LIQUID_MAP_UNDER_WATER));
+    if (!PlayerbotAI::IsTank(bot))
+        return false;
+
+    // Submerged, Ragnaros cannot be attacked and the Sons of Flame are the fight.
+    Unit* boss = AI_VALUE2(Unit*, "find target", "ragnaros");
+    if (!boss || !boss->IsAlive() || boss->HasUnitFlag(UNIT_FLAG_NON_ATTACKABLE))
+        return false;
+
+    // The knockback flight and a charge both run in the controlled motion slot. Casting during either would cut it.
+    bool const controlledMotion = bot->GetMotionMaster()->GetMotionSlotType(MOTION_SLOT_CONTROLLED) != NULL_MOTION_TYPE;
+    return RagnarosTankCloser::NeedsCloser(boss->IsWithinMeleeRange(bot), controlledMotion, IsInMagma(bot),
+                                           bot->GetDistance(boss));
 }
 
 bool McGolemaggMagmaSplashTrigger::IsActive()

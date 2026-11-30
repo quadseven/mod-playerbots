@@ -11,6 +11,7 @@
 #include "MovementActions.h"
 #include "PlayerbotAI.h"
 #include "Playerbots.h"
+#include "RagnarosKnockback.h"
 
 class McMoveFromGroupAction : public MovementAction
 {
@@ -101,6 +102,19 @@ public:
         : Action(botAI, name) {};
     Unit* GetTarget() override;
     bool Execute(Event event) override;
+};
+
+// The tank's gap closer back onto Ragnaros after a knockback: Charge, Intercept or Feral Charge.
+class McRagnarosTankReturnAction : public Action
+{
+public:
+    McRagnarosTankReturnAction(PlayerbotAI* botAI, std::string const name = "mc ragnaros tank return")
+        : Action(botAI, name) {}
+    bool isUseful() override;
+    bool Execute(Event event) override;
+
+private:
+    MoltenCoreHelpers::RagnarosCloser PickCloser(Unit* boss);
 };
 
 #endif

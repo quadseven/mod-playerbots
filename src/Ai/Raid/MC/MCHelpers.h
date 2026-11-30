@@ -29,6 +29,9 @@ enum MoltenCoreSpells
     // Golemagg
     SPELL_GOLEMAGGS_TRUST = 20553,
     SPELL_MAGMA_SPLASH = 13880,
+
+    // Warrior talent: Charge and Intercept in combat and in any stance
+    SPELL_WARBRINGER = 57499,
 };
 
 constexpr uint32 MAGMA_SPLASH_BACK_OFF_STACKS = 20;
