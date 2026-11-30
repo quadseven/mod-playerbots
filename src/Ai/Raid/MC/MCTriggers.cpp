@@ -5,11 +5,23 @@
  */
 
 #include "MCTriggers.h"
+#include "MCActions.h"
 #include "MCHelpers.h"
+#include "MotionMaster.h"
+#include "RagnarosKnockback.h"
+#include "RagnarosSpacing.h"
+#include "RagnarosSubmerge.h"
 #include "SharedDefines.h"
 #include "SpellAuras.h"
 
 using namespace MoltenCoreHelpers;
+
+static bool IsInMagma(Player* bot)
+{
+    LiquidData const& liquid = bot->GetLiquidData();
+    return (liquid.Flags & MAP_LIQUID_TYPE_MAGMA) &&
+           (liquid.Status & (LIQUID_MAP_WATER_WALK | LIQUID_MAP_IN_WATER | LIQUID_MAP_UNDER_WATER));
+}
 
 bool McLivingBombDebuffTrigger::IsActive()
 {
@@ -36,11 +48,98 @@ bool McShazzrahRangedTrigger::IsActive()
     return boss && bot->GetDistance2d(boss) < ARCANE_EXPLOSION_DISTANCE;
 }
 
-bool McInLavaTrigger::IsActive()
+bool McInLavaTrigger::IsActive() { return IsInMagma(bot); }
+
+bool McRagnarosTankReturnTrigger::IsActive()
 {
-    LiquidData const& liquid = bot->GetLiquidData();
-    return (liquid.Flags & MAP_LIQUID_TYPE_MAGMA) &&
-           (liquid.Status & (LIQUID_MAP_WATER_WALK | LIQUID_MAP_IN_WATER | LIQUID_MAP_UNDER_WATER));
+    if (!PlayerbotAI::IsTank(bot))
+        return false;
+
+    // Submerged, Ragnaros cannot be attacked and the Sons of Flame are the fight.
+    Unit* boss = AI_VALUE2(Unit*, "find target", "ragnaros");
+    if (!boss || !boss->IsAlive() || boss->HasUnitFlag(UNIT_FLAG_NON_ATTACKABLE))
+        return false;
+
+    // The knockback flight and a charge both run in the controlled motion slot. Casting during either would cut it.
+    bool const controlledMotion = bot->GetMotionMaster()->GetMotionSlotType(MOTION_SLOT_CONTROLLED) != NULL_MOTION_TYPE;
+    return RagnarosTankCloser::NeedsCloser(boss->IsWithinMeleeRange(bot), controlledMotion, IsInMagma(bot),
+                                           bot->GetDistance(boss));
+}
+
+bool McRagnarosTankTakeOverTrigger::IsActive()
+{
+    if (!PlayerbotAI::IsTank(bot))
+        return false;
+
+    Unit* boss = AI_VALUE2(Unit*, "find target", "ragnaros");
+    if (!boss || !boss->IsAlive() || boss->HasUnitFlag(UNIT_FLAG_NON_ATTACKABLE))
+        return false;
+
+    Unit* victim = boss->GetVictim();
+    return RagnarosTankTaunt::ShouldTakeOver(victim != nullptr, victim == bot, boss->IsWithinMeleeRange(bot),
+                                             victim && boss->IsWithinMeleeRange(victim));
+}
+
+bool McRagnarosRangedSpacingTrigger::IsActive()
+{
+    // Cheap role check before the boss lookup and the group scan.
+    if (!PlayerbotAI::IsRanged(bot) || PlayerbotAI::IsTank(bot))
+        return false;
+
+    // A knockback flight is not the time to pick a spot; the lava escape handles a landing in the lava.
+    if (bot->GetMotionMaster()->GetMotionSlotType(MOTION_SLOT_CONTROLLED) != NULL_MOTION_TYPE || IsInMagma(bot))
+        return false;
+
+    Unit* boss = AI_VALUE2(Unit*, "find target", "ragnaros");
+    RagnarosRangedSpacing::Limits limits{};
+    std::vector<RagnarosPoint> others;
+    if (!McRagnarosRangedSpacingAction::ReadSpacing(bot, boss, limits, others))
+        return false;
+
+    return RagnarosRangedSpacing::NeedsMove({bot->GetPositionX(), bot->GetPositionY()}, limits, others);
+}
+
+bool McRagnarosSonsPickupTrigger::IsActive()
+{
+    // The share and the pickup are worked out in the action's isUseful().
+    return PlayerbotAI::IsTank(bot) && AI_VALUE2(Unit*, "find target", "son of flame");
+}
+
+bool McRagnarosSubmergeSpacingTrigger::IsActive()
+{
+    // Cheap role check before the boss lookup and the scans.
+    if (!RagnarosSubmergeSpacing::KeepsOffSons(PlayerbotAI::IsTank(bot), PlayerbotAI::IsHeal(bot),
+                                               PlayerbotAI::IsRanged(bot), bot->getPowerType() == POWER_MANA))
+        return false;
+
+    // A knockback flight is not the time to pick a spot; the lava escape handles a landing in the lava.
+    if (bot->GetMotionMaster()->GetMotionSlotType(MOTION_SLOT_CONTROLLED) != NULL_MOTION_TYPE || IsInMagma(bot))
+        return false;
+
+    Unit* boss = AI_VALUE2(Unit*, "find target", "ragnaros");
+    bool toRamp = false;
+    std::vector<RagnarosPoint> sons;
+    std::vector<RagnarosPoint> others;
+    if (!McRagnarosSubmergeSpacingAction::ReadSubmerge(botAI, bot, boss, toRamp, sons, others))
+        return false;
+
+    return RagnarosSubmergeSpacing::NeedsMove({bot->GetPositionX(), bot->GetPositionY()}, toRamp, sons);
+}
+
+bool McRagnarosWallSpotTrigger::IsActive()
+{
+    if (!PlayerbotAI::IsMainTank(bot))
+        return false;
+
+    Unit* boss = AI_VALUE2(Unit*, "find target", "ragnaros");
+    if (!boss || !boss->IsAlive() || boss->HasUnitFlag(UNIT_FLAG_NON_ATTACKABLE))
+        return false;
+
+    // Only a tank who holds him walks to the wall, and never mid-flight or in lava. Whether a spot exists is worked
+    // out once in the action's isUseful().
+    if (bot->GetMotionMaster()->GetMotionSlotType(MOTION_SLOT_CONTROLLED) != NULL_MOTION_TYPE || IsInMagma(bot))
+        return false;
+    return boss->GetVictim() == bot && boss->IsWithinMeleeRange(bot);
 }
 
 bool McGolemaggMagmaSplashTrigger::IsActive()

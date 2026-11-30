@@ -35,6 +35,12 @@ public:
         creators["mc in lava"] = &RaidMcTriggerContext::in_lava;
         creators["mc golemagg magma splash"] = &RaidMcTriggerContext::golemagg_magma_splash;
         creators["mc golemagg is healer"] = &RaidMcTriggerContext::golemagg_is_healer;
+        creators["mc ragnaros tank return"] = &RaidMcTriggerContext::ragnaros_tank_return;
+        creators["mc ragnaros tank take over"] = &RaidMcTriggerContext::ragnaros_tank_take_over;
+        creators["mc ragnaros ranged spacing"] = &RaidMcTriggerContext::ragnaros_ranged_spacing;
+        creators["mc ragnaros sons pickup"] = &RaidMcTriggerContext::ragnaros_sons_pickup;
+        creators["mc ragnaros wall spot"] = &RaidMcTriggerContext::ragnaros_wall_spot;
+        creators["mc ragnaros submerge spacing"] = &RaidMcTriggerContext::ragnaros_submerge_spacing;
     }
 
 private:
@@ -57,6 +63,15 @@ private:
     static Trigger* in_lava(PlayerbotAI* botAI) { return new McInLavaTrigger(botAI); }
     static Trigger* golemagg_magma_splash(PlayerbotAI* botAI) { return new McGolemaggMagmaSplashTrigger(botAI); }
     static Trigger* golemagg_is_healer(PlayerbotAI* botAI) { return new McGolemaggIsHealerTrigger(botAI); }
+    static Trigger* ragnaros_tank_return(PlayerbotAI* botAI) { return new McRagnarosTankReturnTrigger(botAI); }
+    static Trigger* ragnaros_tank_take_over(PlayerbotAI* botAI) { return new McRagnarosTankTakeOverTrigger(botAI); }
+    static Trigger* ragnaros_ranged_spacing(PlayerbotAI* botAI) { return new McRagnarosRangedSpacingTrigger(botAI); }
+    static Trigger* ragnaros_sons_pickup(PlayerbotAI* botAI) { return new McRagnarosSonsPickupTrigger(botAI); }
+    static Trigger* ragnaros_wall_spot(PlayerbotAI* botAI) { return new McRagnarosWallSpotTrigger(botAI); }
+    static Trigger* ragnaros_submerge_spacing(PlayerbotAI* botAI)
+    {
+        return new McRagnarosSubmergeSpacingTrigger(botAI);
+    }
 };
 
 #endif

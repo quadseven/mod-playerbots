@@ -5,9 +5,11 @@
  */
 
 #include "MCActions.h"
+#include "Log.h"
 #include "MCHelpers.h"
 #include "Playerbots.h"
 #include "RtiTargetValue.h"
+#include "TravelMgr.h"
 #include <algorithm>
 
 static constexpr float LIVING_BOMB_DISTANCE = 20.0f;
@@ -25,6 +27,13 @@ static constexpr float GOLEMAGGS_TRUST_DISTANCE = 30.0f;
 static constexpr float CORE_RAGER_STEP_DISTANCE = 5.0f;
 
 using namespace MoltenCoreHelpers;
+
+static bool IsMagmaAt(Player* bot, float x, float y, float z)
+{
+    LiquidData const liquid = bot->GetMap()->GetLiquidData(bot->GetPhaseMask(), x, y, z, bot->GetCollisionHeight(), {});
+    return (liquid.Flags & MAP_LIQUID_TYPE_MAGMA) &&
+           (liquid.Status & (LIQUID_MAP_WATER_WALK | LIQUID_MAP_IN_WATER | LIQUID_MAP_UNDER_WATER));
+}
 
 bool McMoveFromGroupAction::Execute(Event /*event*/)
 {
@@ -340,4 +349,436 @@ bool McCoreHoundMarkAction::Execute(Event /*event*/)
 
     bot->GetGroup()->SetTargetIcon(RtiTargetValue::skullIndex, bot->GetGUID(), target->GetGUID());
     return true;
+}
+
+RagnarosCloser McRagnarosTankReturnAction::PickCloser(Unit* boss)
+{
+    ShapeshiftForm const form = bot->GetShapeshiftForm();
+    switch (bot->getClass())
+    {
+        case CLASS_WARRIOR:
+        {
+            bool const hasWarbringer = bot->HasSpell(SPELL_WARBRINGER);
+            bool const charge = RagnarosTankCloser::WarriorCloserUsable(botAI->CanCastSpell("charge", boss),
+                                                                        hasWarbringer, form == FORM_BATTLESTANCE);
+            bool const intercept = RagnarosTankCloser::WarriorCloserUsable(botAI->CanCastSpell("intercept", boss),
+                                                                           hasWarbringer, form == FORM_BERSERKERSTANCE);
+            return RagnarosTankCloser::Pick(charge, false, intercept);
+        }
+        case CLASS_DRUID:
+        {
+            bool const bear = form == FORM_BEAR || form == FORM_DIREBEAR;
+            return RagnarosTankCloser::Pick(false, bear && botAI->CanCastSpell("feral charge - bear", boss), false);
+        }
+        default:
+            // A paladin or death knight tank has no closer here and runs back.
+            return RagnarosCloser::None;
+    }
+}
+
+bool McRagnarosTankReturnAction::isUseful()
+{
+    Unit* boss = AI_VALUE2(Unit*, "find target", "ragnaros");
+    return boss && PickCloser(boss) != RagnarosCloser::None;
+}
+
+bool McRagnarosTankReturnAction::Execute(Event /*event*/)
+{
+    Unit* boss = AI_VALUE2(Unit*, "find target", "ragnaros");
+    if (!boss)
+        return false;
+
+    char const* spell = RagnarosTankCloser::SpellName(PickCloser(boss));
+    float const distance = bot->GetDistance(boss);
+    if (!spell || !botAI->CastSpell(spell, boss))
+        return false;
+
+    LOG_INFO("playerbots", "[MC] ragnaros knockback: tank {} returns by {} from {:.1f} yd", bot->GetName(), spell,
+             distance);
+    return true;
+}
+
+char const* McRagnarosTankTakeOverAction::TauntSpell(Unit* boss)
+{
+    // Single target taunts only. Each has its own form or stance, which the cast check alone lets through.
+    ShapeshiftForm const form = bot->GetShapeshiftForm();
+    char const* spell = nullptr;
+    switch (bot->getClass())
+    {
+        case CLASS_WARRIOR:
+            spell = form == FORM_DEFENSIVESTANCE ? "taunt" : nullptr;
+            break;
+        case CLASS_DRUID:
+            spell = (form == FORM_BEAR || form == FORM_DIREBEAR) ? "growl" : nullptr;
+            break;
+        case CLASS_PALADIN:
+            spell = "hand of reckoning";
+            break;
+        case CLASS_DEATH_KNIGHT:
+            spell = "dark command";
+            break;
+        default:
+            break;
+    }
+    return (spell && botAI->CanCastSpell(spell, boss)) ? spell : nullptr;
+}
+
+bool McRagnarosTankTakeOverAction::isUseful()
+{
+    Unit* boss = AI_VALUE2(Unit*, "find target", "ragnaros");
+    return boss && TauntSpell(boss);
+}
+
+bool McRagnarosTankTakeOverAction::Execute(Event /*event*/)
+{
+    Unit* boss = AI_VALUE2(Unit*, "find target", "ragnaros");
+    if (!boss)
+        return false;
+
+    Unit* victim = boss->GetVictim();
+    char const* spell = TauntSpell(boss);
+    if (!victim || !spell || !botAI->CastSpell(spell, boss))
+        return false;
+
+    LOG_INFO("playerbots", "[MC] ragnaros knockback: tank {} takes over with {} while {} is out of melee range",
+             bot->GetName(), spell, victim->GetName());
+    return true;
+}
+
+bool McRagnarosRangedSpacingAction::ReadSpacing(Player* bot, Unit* boss, RagnarosRangedSpacing::Limits& limits,
+                                                std::vector<RagnarosPoint>& others)
+{
+    // Tanks and melee stay on the boss: Magma Blast only fires while nobody is in his melee range.
+    if (!PlayerbotAI::IsRanged(bot) || PlayerbotAI::IsTank(bot))
+        return false;
+
+    // Submerged, Ragnaros cannot be attacked and the Sons of Flame are the fight.
+    if (!boss || !boss->IsAlive() || boss->HasUnitFlag(UNIT_FLAG_NON_ATTACKABLE))
+        return false;
+
+    // A healer keeps the tank in heal reach. The victim is whoever Ragnaros is hitting.
+    Unit* victim = PlayerbotAI::IsHeal(bot) ? boss->GetVictim() : nullptr;
+    bool const hasAnchor = victim && victim != bot && victim->IsPlayer();
+    RagnarosPoint const anchor =
+        hasAnchor ? RagnarosPoint{victim->GetPositionX(), victim->GetPositionY()} : RagnarosPoint{0.0f, 0.0f};
+    limits = RagnarosRangedSpacing::MakeLimits({boss->GetPositionX(), boss->GetPositionY()}, boss->GetCombatReach(),
+                                               hasAnchor, anchor);
+
+    others.clear();
+    if (Group* group = bot->GetGroup())
+    {
+        for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+        {
+            Player* member = ref->GetSource();
+            if (!member || member == bot || !member->IsAlive() || !member->IsInMap(bot))
+                continue;
+            others.push_back({member->GetPositionX(), member->GetPositionY()});
+        }
+    }
+    return true;
+}
+
+bool McRagnarosRangedSpacingAction::Execute(Event /*event*/)
+{
+    Unit* boss = AI_VALUE2(Unit*, "find target", "ragnaros");
+    RagnarosRangedSpacing::Limits limits{};
+    std::vector<RagnarosPoint> others;
+    if (!ReadSpacing(bot, boss, limits, others))
+        return false;
+
+    RagnarosPoint const current{bot->GetPositionX(), bot->GetPositionY()};
+    std::vector<RagnarosPoint> const candidates = RagnarosRangedSpacing::Candidates(current, limits);
+    std::vector<std::size_t> const order = RagnarosRangedSpacing::Rank(current, candidates, limits, others);
+
+    // A path search per spot is the costly part, so only the best few are tried.
+    constexpr std::size_t MAX_SPOTS_TRIED = 6;
+    WorldPosition botPosition(bot);
+    std::size_t tried = 0;
+    for (std::size_t index : order)
+    {
+        if (tried++ >= MAX_SPOTS_TRIED)
+            break;
+
+        RagnarosPoint const spot = candidates[index];
+        float const z = bot->GetMapHeight(spot.x, spot.y, bot->GetPositionZ());
+        if (z == INVALID_HEIGHT || z == VMAP_INVALID_HEIGHT_VALUE)
+            continue;
+
+        // The platform is ringed by lava; a spot in it is never a place to stand.
+        if (IsMagmaAt(bot, spot.x, spot.y, z))
+            continue;
+
+        if (!boss->IsWithinLOS(spot.x, spot.y, z + bot->GetCollisionHeight()))
+            continue;
+
+        WorldPosition const point(bot->GetMapId(), spot.x, spot.y, z);
+        if (!botPosition.canPathTo(point, bot))
+            continue;
+
+        LOG_DEBUG("playerbots", "[MC] ragnaros spacing: {} moves {:.1f} yd, nearest vent {:.1f} yd", bot->GetName(),
+                  RagnarosDistance(current, spot), RagnarosRangedSpacing::NearestVent(spot));
+        return MoveTo(bot->GetMapId(), spot.x, spot.y, z, false, false, false, false, MovementPriority::MOVEMENT_COMBAT,
+                      true, false);
+    }
+    return false;
+}
+
+bool McRagnarosSubmergeSpacingAction::ReadSubmerge(PlayerbotAI* botAI, Player* bot, Unit* boss, bool& toRamp,
+                                                   std::vector<RagnarosPoint>& sons, std::vector<RagnarosPoint>& others)
+{
+    bool const isTank = PlayerbotAI::IsTank(bot);
+    bool const isHealer = PlayerbotAI::IsHeal(bot);
+    if (!RagnarosSubmergeSpacing::KeepsOffSons(isTank, isHealer, PlayerbotAI::IsRanged(bot),
+                                               bot->getPowerType() == POWER_MANA))
+        return false;
+
+    // Submerged: alive, in combat and not attackable. Before the pull he is not in combat, and once he is up the vent
+    // spacing places the ranged.
+    if (!boss || !boss->IsAlive() || !boss->IsInCombat() || !boss->HasUnitFlag(UNIT_FLAG_NON_ATTACKABLE))
+        return false;
+
+    toRamp = RagnarosSubmergeSpacing::FallsBackToRamp(isTank, isHealer);
+
+    sons.clear();
+    for (ObjectGuid const guid : botAI->GetAiObjectContext()->GetValue<GuidVector>("possible targets no los")->Get())
+    {
+        Unit* unit = botAI->GetUnit(guid);
+        if (unit && unit->IsAlive() && unit->GetEntry() == NPC_SON_OF_FLAME)
+            sons.push_back({unit->GetPositionX(), unit->GetPositionY()});
+    }
+
+    others.clear();
+    if (Group* group = bot->GetGroup())
+    {
+        for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+        {
+            Player* member = ref->GetSource();
+            if (!member || member == bot || !member->IsAlive() || !member->IsInMap(bot))
+                continue;
+            others.push_back({member->GetPositionX(), member->GetPositionY()});
+        }
+    }
+    return true;
+}
+
+bool McRagnarosSubmergeSpacingAction::Execute(Event /*event*/)
+{
+    Unit* boss = AI_VALUE2(Unit*, "find target", "ragnaros");
+    bool toRamp = false;
+    std::vector<RagnarosPoint> sons;
+    std::vector<RagnarosPoint> others;
+    if (!ReadSubmerge(botAI, bot, boss, toRamp, sons, others))
+        return false;
+
+    RagnarosPoint const current{bot->GetPositionX(), bot->GetPositionY()};
+    std::vector<RagnarosPoint> const candidates = RagnarosSubmergeSpacing::Candidates(current, toRamp);
+    std::vector<std::size_t> const order = RagnarosSubmergeSpacing::Rank(current, candidates, toRamp, sons, others);
+
+    // A path search per spot is the costly part, so only the best few are tried.
+    constexpr std::size_t MAX_SPOTS_TRIED = 6;
+    WorldPosition botPosition(bot);
+    std::size_t tried = 0;
+    for (std::size_t index : order)
+    {
+        if (tried++ >= MAX_SPOTS_TRIED)
+            break;
+
+        RagnarosPoint const spot = candidates[index];
+        float const z = bot->GetMapHeight(spot.x, spot.y, bot->GetPositionZ());
+        if (z == INVALID_HEIGHT || z == VMAP_INVALID_HEIGHT_VALUE)
+            continue;
+
+        if (IsMagmaAt(bot, spot.x, spot.y, z))
+            continue;
+
+        WorldPosition const point(bot->GetMapId(), spot.x, spot.y, z);
+        if (!botPosition.canPathTo(point, bot))
+            continue;
+
+        LOG_DEBUG("playerbots",
+                  "[MC] ragnaros submerge: {} moves {:.1f} yd, {:.1f} yd from the ramp, nearest Son {:.1f} yd",
+                  bot->GetName(), RagnarosDistance(current, spot), RagnarosDistance(spot, RAGNAROS_RAMP),
+                  RagnarosSubmergeSpacing::NearestSon(spot, sons));
+        return MoveTo(bot->GetMapId(), spot.x, spot.y, z, false, false, false, false, MovementPriority::MOVEMENT_COMBAT,
+                      true, false);
+    }
+    return false;
+}
+
+// The bot's place among the living tanks, the main tank first and then the others in group order, so every tank
+// deals the Sons out the same way.
+static bool LivingTankOrder(Player* bot, std::size_t& index, std::size_t& count, bool& mainTankAlive)
+{
+    Group* group = bot->GetGroup();
+    if (!group || !bot->IsAlive() || !PlayerbotAI::IsTank(bot))
+        return false;
+
+    ObjectGuid const mainTankGuid = PlayerbotAI::GetMainTankGuid(group);
+    count = 0;
+    mainTankAlive = false;
+    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+    {
+        Player* member = ref->GetSource();
+        if (!member || !member->IsAlive() || !PlayerbotAI::IsTank(member))
+            continue;
+        ++count;
+        mainTankAlive = mainTankAlive || member->GetGUID() == mainTankGuid;
+    }
+
+    if (mainTankAlive && bot->GetGUID() == mainTankGuid)
+    {
+        index = 0;
+        return true;
+    }
+
+    index = mainTankAlive ? 1 : 0;
+    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+    {
+        Player* member = ref->GetSource();
+        if (!member || !member->IsAlive() || !PlayerbotAI::IsTank(member) || member->GetGUID() == mainTankGuid)
+            continue;
+        if (member == bot)
+            return true;
+        ++index;
+    }
+    return false;
+}
+
+Unit* McRagnarosSonsPickupAction::PickSon()
+{
+    std::size_t tankIndex = 0;
+    std::size_t tankCount = 0;
+    bool mainTankAlive = false;
+    if (!LivingTankOrder(bot, tankIndex, tankCount, mainTankAlive))
+        return nullptr;
+
+    // Sons can outlive the submerge. Once Ragnaros is back up, the main tank stays on him and the other tanks deal
+    // the Sons out among themselves.
+    Unit* boss = AI_VALUE2(Unit*, "find target", "ragnaros");
+    if (mainTankAlive && boss && boss->IsAlive() && !boss->HasUnitFlag(UNIT_FLAG_NON_ATTACKABLE))
+    {
+        if (tankIndex == 0)
+            return nullptr;
+        --tankIndex;
+        --tankCount;
+    }
+
+    std::vector<RagnarosSon> sons;
+    std::vector<Unit*> units;
+    for (ObjectGuid const guid : AI_VALUE(GuidVector, "possible targets no los"))
+    {
+        Unit* unit = botAI->GetUnit(guid);
+        if (!unit || !unit->IsAlive() || unit->GetEntry() != NPC_SON_OF_FLAME)
+            continue;
+
+        Unit* victim = unit->GetVictim();
+        Player* victimPlayer = victim ? victim->ToPlayer() : nullptr;
+        sons.push_back({guid.GetCounter(), victimPlayer && PlayerbotAI::IsTank(victimPlayer), victim == bot,
+                        bot->GetDistance(unit)});
+        units.push_back(unit);
+    }
+
+    int const pick = RagnarosSonsPickup::Pick(sons, tankIndex, tankCount);
+    return pick == RagnarosSonsPickup::NONE ? nullptr : units[pick];
+}
+
+bool McRagnarosSonsPickupAction::isUseful() { return PickSon() != nullptr; }
+
+bool McRagnarosSonsPickupAction::Execute(Event event)
+{
+    Unit* son = PickSon();
+    if (!son)
+        return false;
+
+    if (bot->GetVictim() != son)
+    {
+        Unit* victim = son->GetVictim();
+        LOG_INFO("playerbots", "[MC] ragnaros sons: tank {} picks up a Son of Flame from {}", bot->GetName(),
+                 victim ? victim->GetName() : "nobody");
+        return Attack(son);
+    }
+
+    // Already on it: a taunt takes it off whoever it is hitting.
+    return botAI->DoSpecificAction("taunt spell", event, true);
+}
+
+bool McRagnarosWallSpotAction::FindSpot(Unit* boss)
+{
+    if (_bossGuid == boss->GetGUID())
+        return _found;
+
+    _bossGuid = boss->GetGUID();
+    _found = false;
+
+    // Each probe runs the same collision check the server runs on a knockback: from the spot, straight away from
+    // Ragnaros, stopping at the first thing in the way.
+    RagnarosPoint const bossPoint{boss->GetPositionX(), boss->GetPositionY()};
+    std::vector<RagnarosWallProbe> probes;
+    std::vector<float> heights;
+    for (std::size_t i = 0; i < RAGNAROS_WALL_ANGLES; ++i)
+    {
+        RagnarosPoint const spot = RagnarosWallSpot::SpotAt(bossPoint, boss->GetCombatReach(), i);
+        RagnarosWallProbe probe{spot, spot, false};
+        float const z = bot->GetMapHeight(spot.x, spot.y, boss->GetPositionZ());
+        if (z != INVALID_HEIGHT && z != VMAP_INVALID_HEIGHT_VALUE && !IsMagmaAt(bot, spot.x, spot.y, z))
+        {
+            RagnarosPoint const end = RagnarosWallSpot::ProbeEnd(bossPoint, spot);
+            float landingX = end.x;
+            float landingY = end.y;
+            float landingZ = z;
+            if (bot->GetMap()->CheckCollisionAndGetValidCoords(bot, spot.x, spot.y, z, landingX, landingY, landingZ,
+                                                               false) &&
+                !IsMagmaAt(bot, landingX, landingY, landingZ))
+            {
+                probe.landing = {landingX, landingY};
+                probe.usable = true;
+            }
+        }
+        probes.push_back(probe);
+        heights.push_back(z);
+    }
+
+    // A path search per spot is the costly part, so only the best few are tried.
+    constexpr std::size_t MAX_SPOTS_TRIED = 4;
+    float const meleeRange = boss->GetMeleeRange(bot);
+    RagnarosPoint const tank{bot->GetPositionX(), bot->GetPositionY()};
+    WorldPosition botPosition(bot);
+    for (std::size_t tried = 0; tried < MAX_SPOTS_TRIED; ++tried)
+    {
+        int const pick = RagnarosWallSpot::Pick(probes, bossPoint, meleeRange, tank);
+        if (pick == RagnarosWallSpot::NONE)
+            break;
+
+        RagnarosWallProbe& probe = probes[pick];
+        if (!botPosition.canPathTo(WorldPosition(bot->GetMapId(), probe.spot.x, probe.spot.y, heights[pick]), bot))
+        {
+            probe.usable = false;
+            continue;
+        }
+
+        _found = true;
+        _spotX = probe.spot.x;
+        _spotY = probe.spot.y;
+        _spotZ = heights[pick];
+        LOG_INFO("playerbots", "[MC] ragnaros wall spot: tank {} takes the wall, a knockback lands {:.1f} yd from him",
+                 bot->GetName(), RagnarosDistance(probe.landing, bossPoint));
+        return true;
+    }
+
+    LOG_INFO("playerbots", "[MC] ragnaros wall spot: no wall spot around him, tank {} holds where it stands",
+             bot->GetName());
+    return false;
+}
+
+bool McRagnarosWallSpotAction::isUseful()
+{
+    Unit* boss = AI_VALUE2(Unit*, "find target", "ragnaros");
+    return boss && FindSpot(boss) &&
+           RagnarosWallSpot::NeedsMove({bot->GetPositionX(), bot->GetPositionY()}, {_spotX, _spotY});
+}
+
+bool McRagnarosWallSpotAction::Execute(Event /*event*/)
+{
+    return MoveTo(bot->GetMapId(), _spotX, _spotY, _spotZ, false, false, false, false,
+                  MovementPriority::MOVEMENT_COMBAT, true, false);
 }

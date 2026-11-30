@@ -36,6 +36,12 @@ public:
         creators["mc move from lava"] = &RaidMcActionContext::move_from_lava;
         creators["mc golemagg back off"] = &RaidMcActionContext::golemagg_back_off;
         creators["mc golemagg healer position"] = &RaidMcActionContext::golemagg_healer_position;
+        creators["mc ragnaros tank return"] = &RaidMcActionContext::ragnaros_tank_return;
+        creators["mc ragnaros tank take over"] = &RaidMcActionContext::ragnaros_tank_take_over;
+        creators["mc ragnaros ranged spacing"] = &RaidMcActionContext::ragnaros_ranged_spacing;
+        creators["mc ragnaros sons pickup"] = &RaidMcActionContext::ragnaros_sons_pickup;
+        creators["mc ragnaros wall spot"] = &RaidMcActionContext::ragnaros_wall_spot;
+        creators["mc ragnaros submerge spacing"] = &RaidMcActionContext::ragnaros_submerge_spacing;
     }
 
 private:
@@ -58,6 +64,12 @@ private:
     static Action* move_from_lava(PlayerbotAI* botAI) { return new McMoveFromLavaAction(botAI); }
     static Action* golemagg_back_off(PlayerbotAI* botAI) { return new McGolemaggBackOffAction(botAI); }
     static Action* golemagg_healer_position(PlayerbotAI* botAI) { return new McGolemaggHealerPositionAction(botAI); }
+    static Action* ragnaros_tank_return(PlayerbotAI* botAI) { return new McRagnarosTankReturnAction(botAI); }
+    static Action* ragnaros_tank_take_over(PlayerbotAI* botAI) { return new McRagnarosTankTakeOverAction(botAI); }
+    static Action* ragnaros_ranged_spacing(PlayerbotAI* botAI) { return new McRagnarosRangedSpacingAction(botAI); }
+    static Action* ragnaros_sons_pickup(PlayerbotAI* botAI) { return new McRagnarosSonsPickupAction(botAI); }
+    static Action* ragnaros_wall_spot(PlayerbotAI* botAI) { return new McRagnarosWallSpotAction(botAI); }
+    static Action* ragnaros_submerge_spacing(PlayerbotAI* botAI) { return new McRagnarosSubmergeSpacingAction(botAI); }
 };
 
 #endif

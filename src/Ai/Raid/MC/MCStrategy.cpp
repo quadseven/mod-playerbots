@@ -86,6 +86,24 @@ void RaidMcStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(
         new TriggerNode("mc ragnaros fire resistance",
                         { NextAction("mc ragnaros fire resistance", ACTION_RAID) }));
+    triggers.push_back(
+        new TriggerNode("mc ragnaros tank return",
+                        { NextAction("mc ragnaros tank return", ACTION_RAID) }));
+    triggers.push_back(
+        new TriggerNode("mc ragnaros tank take over",
+                        { NextAction("mc ragnaros tank take over", ACTION_RAID) }));
+    triggers.push_back(
+        new TriggerNode("mc ragnaros ranged spacing",
+                        { NextAction("mc ragnaros ranged spacing", ACTION_RAID) }));
+    triggers.push_back(
+        new TriggerNode("mc ragnaros sons pickup",
+                        { NextAction("mc ragnaros sons pickup", ACTION_RAID) }));
+    triggers.push_back(
+        new TriggerNode("mc ragnaros wall spot",
+                        { NextAction("mc ragnaros wall spot", ACTION_RAID) }));
+    triggers.push_back(
+        new TriggerNode("mc ragnaros submerge spacing",
+                        { NextAction("mc ragnaros submerge spacing", ACTION_RAID) }));
 
     // Trash
     triggers.push_back(
@@ -103,6 +121,7 @@ void RaidMcStrategy::InitMultipliers(std::vector<Multiplier*>& multipliers)
     multipliers.push_back(new GarrDisableDpsAoeMultiplier(botAI));
     multipliers.push_back(new BaronGeddonAbilityMultiplier(botAI));
     multipliers.push_back(new GolemaggMultiplier(botAI));
+    multipliers.push_back(new RagnarosKnockbackMultiplier(botAI));
 }
 
 void RaidMcStrategy::AppendTargetExclusions(GuidSet& exclusions, TargetValueExclusionType type)

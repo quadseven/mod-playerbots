@@ -8,6 +8,9 @@
 #define PLAYERBOTS_MCMULTIPLIERS_H
 
 #include "Multiplier.h"
+#include "RagnarosKnockback.h"
+
+class Unit;
 
 class GarrDisableDpsAoeMultiplier : public Multiplier
 {
@@ -28,6 +31,21 @@ class GolemaggMultiplier : public Multiplier
 public:
     GolemaggMultiplier(PlayerbotAI* botAI) : Multiplier(botAI, "golemagg multiplier") {}
     float GetValue(Action* action) override;
+};
+
+// After Wrath or Hand of Ragnaros, melee damage dealers wait out of range until a tank is back on the boss.
+class RagnarosKnockbackMultiplier : public Multiplier
+{
+public:
+    RagnarosKnockbackMultiplier(PlayerbotAI* botAI) : Multiplier(botAI, "ragnaros knockback multiplier") {}
+    float GetValue(Action* action) override;
+
+private:
+    void TrackTankReturn(Unit* boss);
+    bool HoldsTaunt(Unit* boss, Action* action);
+
+    MoltenCoreHelpers::RagnarosMeleeHold _hold;
+    MoltenCoreHelpers::RagnarosTankReturn _tankReturn;
 };
 
 #endif

@@ -2,9 +2,9 @@ name: ubuntu-build
 
 on:
   push:
-    branches: [ "master", "test-staging" ]
+    branches: [ "master", "test-staging", "rebase-2026-10-19" ]
   pull_request:
-    branches: [ "master", "test-staging" ]
+    branches: [ "master", "test-staging", "rebase-2026-10-19" ]
 
 concurrency:
   group: "core-build-${{ github.event.pull_request.number }}"
@@ -41,7 +41,10 @@ jobs:
         uses: actions/checkout@v3
         with:
           repository: 'mod-playerbots/azerothcore-wotlk'
-          ref: ${{ (github.base_ref || github.ref_name) == 'test-staging' && 'test-staging' || 'Playerbot' }}
+          # rebase-2026-10-19 is the realm's branch: build it against the core the
+          # realm pins (infra UPSTREAM-PINS.env AC_CORE_SHA), since Playerbot HEAD
+          # has moved on and no longer compiles it.
+          ref: ${{ (github.base_ref || github.ref_name) == 'rebase-2026-10-19' && '8a4e76eac8c4ccebf547113afe7b51d6c3e91641' || ((github.base_ref || github.ref_name) == 'test-staging' && 'test-staging' || 'Playerbot') }}
 
       - name: Set reusable strings
         id: strings
