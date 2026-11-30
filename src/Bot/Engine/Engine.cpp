@@ -134,9 +134,11 @@ void Engine::Init()
 
     if (testMode)
     {
-        FILE* file = fopen("test.log", "w");
-        fprintf(file, "\n");
-        fclose(file);
+        if (FILE* file = fopen("test.log", "w"))
+        {
+            fprintf(file, "\n");
+            fclose(file);
+        }
     }
 }
 
