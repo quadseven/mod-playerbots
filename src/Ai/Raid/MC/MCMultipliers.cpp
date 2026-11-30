@@ -11,6 +11,7 @@
 #include "DruidActions.h"
 #include "GenericSpellActions.h"
 #include "HunterActions.h"
+#include "Log.h"
 #include "MCActions.h"
 #include "MCHelpers.h"
 #include "MovementActions.h"
@@ -19,6 +20,7 @@
 #include "ReachTargetActions.h"
 #include "ShamanActions.h"
 #include "SpellAuras.h"
+#include "Timer.h"
 #include "WarriorActions.h"
 
 using namespace MoltenCoreHelpers;
@@ -141,4 +143,80 @@ float GolemaggMultiplier::GetValue(Action* action)
             return 0.0f;
     }
     return 1.0f;
+}
+
+// Ragnaros' threat system prefers anyone in melee range, so this is the tank's swing to keep.
+static bool TankHoldsRagnarosInMelee(Unit* boss)
+{
+    Unit* victim = boss->GetVictim();
+    if (!victim)
+        return false;
+
+    Player* player = victim->ToPlayer();
+    return player && PlayerbotAI::IsTank(player) && boss->IsWithinMeleeRange(player);
+}
+
+static bool IsMeleeDps(Player* player) { return PlayerbotAI::IsDps(player) && PlayerbotAI::IsMelee(player); }
+
+static uint32 CountMeleeDpsOutOfRange(Player* bot, Unit* boss)
+{
+    uint32 count = 0;
+    Group* group = bot->GetGroup();
+    if (!group)
+        return count;
+
+    for (GroupReference* itr = group->GetFirstMember(); itr != nullptr; itr = itr->next())
+    {
+        Player* member = itr->GetSource();
+        if (!member || member == bot || !member->IsAlive() || !member->IsInMap(bot))
+            continue;
+        if (IsMeleeDps(member) && !boss->IsWithinMeleeRange(member))
+            ++count;
+    }
+    return count;
+}
+
+static bool IsEngageAction(Action* action)
+{
+    return dynamic_cast<AttackAction*>(action) || dynamic_cast<ReachMeleeAction*>(action) ||
+           dynamic_cast<CastReachTargetSpellAction*>(action) || dynamic_cast<SetBehindTargetAction*>(action);
+}
+
+void RagnarosKnockbackMultiplier::TrackTankReturn(Unit* boss)
+{
+    // Logged once per return, and the group scan only runs then.
+    if (!_tankReturn.Update(boss->IsWithinMeleeRange(bot)) || boss->GetVictim() != bot)
+        return;
+
+    LOG_INFO("playerbots", "[MC] ragnaros knockback: {} melee held until tank {} back in range",
+             CountMeleeDpsOutOfRange(bot, boss), bot->GetName());
+}
+
+float RagnarosKnockbackMultiplier::GetValue(Action* action)
+{
+    Unit* boss = AI_VALUE2(Unit*, "find target", "ragnaros");
+
+    // While submerged Ragnaros cannot be attacked and the Sons of Flame are the fight. His threat list is reset on
+    // emerge, so tracking starts over then.
+    if (!boss || !boss->IsAlive() || boss->HasUnitFlag(UNIT_FLAG_NON_ATTACKABLE))
+    {
+        _hold.Update(false, 0);
+        _tankReturn.Reset();
+        return 1.0f;
+    }
+
+    if (PlayerbotAI::IsTank(bot))
+    {
+        TrackTankReturn(boss);
+        return 1.0f;
+    }
+
+    bool const mustWait =
+        RagnarosMeleeMustWait(IsMeleeDps(bot), boss->IsWithinMeleeRange(bot), TankHoldsRagnarosInMelee(boss));
+    if (!_hold.Update(mustWait, getMSTime()) || !IsEngageAction(action))
+        return 1.0f;
+
+    // Only going back in on Ragnaros is held; adds stay fair game.
+    Unit* target = AI_VALUE(Unit*, "current target");
+    return (!target || target == boss) ? 0.0f : 1.0f;
 }
