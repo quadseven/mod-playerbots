@@ -8,6 +8,7 @@
 #define PLAYERBOTS_MCMULTIPLIERS_H
 
 #include "Multiplier.h"
+#include "RagnarosEmerge.h"
 #include "RagnarosKnockback.h"
 
 class Unit;
@@ -33,7 +34,8 @@ public:
     float GetValue(Action* action) override;
 };
 
-// After Wrath or Hand of Ragnaros, melee damage dealers wait out of range until a tank is back on the boss.
+// After Wrath or Hand of Ragnaros, melee damage dealers wait out of range until a tank is back on the boss. When he
+// emerges with his threat list reset, damage dealers hold their damage until a tank has held him for a few seconds.
 class RagnarosKnockbackMultiplier : public Multiplier
 {
 public:
@@ -43,9 +45,11 @@ public:
 private:
     void TrackTankReturn(Unit* boss);
     bool HoldsTaunt(Unit* boss, Action* action);
+    bool HoldsEmergeDamage(Unit* boss, Action* action);
 
     MoltenCoreHelpers::RagnarosMeleeHold _hold;
     MoltenCoreHelpers::RagnarosTankReturn _tankReturn;
+    MoltenCoreHelpers::RagnarosEmergeHold _emerge;
 };
 
 #endif
