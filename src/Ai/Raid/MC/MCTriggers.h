@@ -7,6 +7,7 @@
 #ifndef PLAYERBOTS_MCTRIGGERS_H
 #define PLAYERBOTS_MCTRIGGERS_H
 
+#include "MagmadarTremor.h"
 #include "PlayerbotAI.h"
 #include "Playerbots.h"
 #include "RagnarosSpacing.h"
@@ -32,6 +33,17 @@ class McShazzrahRangedTrigger : public Trigger
 public:
     McShazzrahRangedTrigger(PlayerbotAI* botAI) : Trigger(botAI, "mc shazzrah ranged") {}
     bool IsActive() override;
+};
+
+// An assigned shaman whose party has no Tremor Totem from it while Magmadar is near
+class McMagmadarTremorTotemTrigger : public Trigger
+{
+public:
+    McMagmadarTremorTotemTrigger(PlayerbotAI* botAI) : Trigger(botAI, "mc magmadar tremor totem") {}
+    bool IsActive() override;
+
+private:
+    MoltenCoreHelpers::MagmadarTremorWatch _watch;
 };
 
 class McGolemaggMarkBossTrigger : public Trigger
