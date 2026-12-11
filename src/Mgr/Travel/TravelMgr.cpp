@@ -18,11 +18,13 @@
 #include "PathGenerator.h"
 #include "Playerbots.h"
 #include "RaceMgr.h"
+#include "RoamerGrindGuard.h"
 #include "Talentspec.h"
 #include "TransportMgr.h"
 #include "TravelNode.h"
 #include "VMapFactory.h"
 #include "VMapMgr2.h"
+#include "WaypointMgr.h"
 #include <iomanip>
 #include <numeric>
 
@@ -4635,12 +4637,27 @@ void TravelMgr::PrepareZone2LevelBracket()
         zone2LevelBracket[zoneId] = {bracketPair.first, bracketPair.second};
 }
 
+// The grind pos grid, in yards: the cells are keyed and placed on this step.
+constexpr float GRIND_CELL_YARDS = 50.0f;
+
 void TravelMgr::PrepareDestinationCache()
 {
     uint32 maxLevel = sWorld->getIntConfig(CONFIG_MAX_PLAYER_LEVEL);
     uint32 flightMastersCount = 0;
     uint32 innkeepersCount = 0;
     uint32 bankerCount = 0;
+
+    // One spot of a roaming elite's walk: its spawn point, or a node of its waypoint path. A node
+    // carries no wander of its own.
+    struct RoamerSpot
+    {
+        uint16 mapId;
+        float x;
+        float y;
+        float wanderYards;
+        int32 level;
+    };
+    std::vector<RoamerSpot> roamerSpots;
 
     LOG_INFO("playerbots", "Preparing destination caches for {} levels...", maxLevel);
     // Temporary map to group creatures by entry and area
@@ -4687,9 +4704,9 @@ void TravelMgr::PrepareDestinationCache()
             (creatureTemplate->unit_flags & 4096) == 0 &&
             creatureTemplate->rank == 0)
         {
-            int32 roundX = static_cast<int32>(std::lround(x / 50.0f));
-            int32 roundY = static_cast<int32>(std::lround(y / 50.0f));
-            int32 roundZ = static_cast<int32>(std::lround(z / 50.0f));
+            int32 roundX = static_cast<int32>(std::lround(x / GRIND_CELL_YARDS));
+            int32 roundY = static_cast<int32>(std::lround(y / GRIND_CELL_YARDS));
+            int32 roundZ = static_cast<int32>(std::lround(z / GRIND_CELL_YARDS));
             tempLocsCache[std::make_tuple(mapId, roundX, roundY, roundZ)].push_back(creatureData);
             tempCreatureCache[templateEntry][areaId].push_back(WorldLocation(mapId, x, y, z));
         }
@@ -4806,6 +4823,62 @@ void TravelMgr::PrepareDestinationCache()
             }
             bankerCount++;
         }
+        // ROAMING ELITE: an elite above normal rank that leaves its spawn walks into a member
+        // wherever the member stands in its zone, and the member's own AI fights it without a
+        // group. Collect every spot of its walk, the spawn point and each node of its waypoint
+        // path, so the grind cells inside its walking ground can be marked below.
+        else if (creatureTemplate->rank > CREATURE_ELITE_NORMAL &&
+                 RoamerGrindGuard::Roams(creatureData.movementType == WAYPOINT_MOTION_TYPE,
+                                         creatureData.wander_distance))
+        {
+            FactionTemplateEntry const* factionEntry = sFactionTemplateStore.LookupEntry(creatureTemplate->faction);
+            // Hostile to a player faction (2 alliance, 4 horde), and able to attack at all (256
+            // non-attackable, 4096 pacified, as the grind cell read above skips them).
+            if (!factionEntry || (factionEntry->hostileMask & 6) == 0 || (creatureTemplate->unit_flags & 256) != 0 ||
+                (creatureTemplate->unit_flags & 4096) != 0)
+                continue;
+
+            int32 level = int32((creatureTemplate->minlevel + creatureTemplate->maxlevel + 1) / 2);
+            roamerSpots.push_back({mapId, x, y, creatureData.wander_distance, level});
+
+            CreatureAddon const* addon = sObjectMgr->GetCreatureAddon(guid);
+            if (!addon)
+                addon = sObjectMgr->GetCreatureTemplateAddon(templateEntry);
+
+            if (addon)
+            {
+                WaypointPath const* path = sWaypointMgr->GetPath(addon->path_id);
+                if (path)
+                {
+                    for (WaypointNode const& node : path->Nodes)
+                        roamerSpots.push_back({mapId, node.X, node.Y, 0.0f, level});
+                }
+            }
+        }
+    }
+
+    // Mark every grind cell inside a roaming elite's walking ground with the highest level that
+    // reaches it. Cells sit on the same grid the locs cache keys; the match is in the plane, so a
+    // cell stacked under a path is refused too. A spot can sit up to half a grid step off its own
+    // cell's centre, so walk three steps each way to cover the widest wander reach.
+    std::map<std::tuple<uint16, int32, int32>, int32> roamerDangerByCell;
+    for (RoamerSpot const& spot : roamerSpots)
+    {
+        int32 spotX = static_cast<int32>(std::lround(spot.x / GRIND_CELL_YARDS));
+        int32 spotY = static_cast<int32>(std::lround(spot.y / GRIND_CELL_YARDS));
+        for (int32 dx = -3; dx <= 3; dx++)
+        {
+            for (int32 dy = -3; dy <= 3; dy++)
+            {
+                float cellX = static_cast<float>(spotX + dx) * GRIND_CELL_YARDS;
+                float cellY = static_cast<float>(spotY + dy) * GRIND_CELL_YARDS;
+                if (std::hypot(spot.x - cellX, spot.y - cellY) > RoamerGrindGuard::ReachYards(spot.wanderYards))
+                    continue;
+
+                int32& level = roamerDangerByCell[std::make_tuple(spot.mapId, spotX + dx, spotY + dy)];
+                level = std::max(level, spot.level);
+            }
+        }
     }
 
     // Process temporary caches
@@ -4815,16 +4888,26 @@ void TravelMgr::PrepareDestinationCache()
         {
             CreatureTemplate const* creatureTemplate = sObjectMgr->GetCreatureTemplate(creatureDataList[0].id);
             uint32 level = (creatureTemplate->minlevel + creatureTemplate->maxlevel + 1) / 2;
+            // A cell inside a roamer's walking ground is no grind pos for a member the roamer
+            // outranks: the member's own AI would walk it in and fight the roamer alone.
+            int32 roamerLevel = 0;
+            auto const danger = roamerDangerByCell.find(
+                std::make_tuple(std::get<0>(gridTuple), std::get<1>(gridTuple), std::get<2>(gridTuple)));
+            if (danger != roamerDangerByCell.end())
+                roamerLevel = danger->second;
             for (int32 l = (int32)level - (int32)sPlayerbotAIConfig.randomBotTeleLowerLevel;
                  l <= (int32)level + (int32)sPlayerbotAIConfig.randomBotTeleHigherLevel; l++)
             {
                 if (l < 1 || l > int32(maxLevel))
                     continue;
 
-                locsPerLevelCache[(uint8)l].push_back(WorldLocation(std::get<0>(gridTuple),
-                    static_cast<float>(std::get<1>(gridTuple)) * 50.0f,
-                    static_cast<float>(std::get<2>(gridTuple)) * 50.0f,
-                    static_cast<float>(std::get<3>(gridTuple)) * 50.0f));
+                if (RoamerGrindGuard::Endangers(roamerLevel, l))
+                    continue;
+
+                locsPerLevelCache[(uint8)l].push_back(
+                    WorldLocation(std::get<0>(gridTuple), static_cast<float>(std::get<1>(gridTuple)) * GRIND_CELL_YARDS,
+                                  static_cast<float>(std::get<2>(gridTuple)) * GRIND_CELL_YARDS,
+                                  static_cast<float>(std::get<3>(gridTuple)) * GRIND_CELL_YARDS));
             }
         }
     }
