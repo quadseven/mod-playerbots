@@ -13,6 +13,15 @@
 
 class Unit;
 
+// An assigned Magmadar Tremor shaman keeps its Tremor Totem: no other earth totem, Call of the Elements or Totemic
+// Recall replaces it while Magmadar is near.
+class MagmadarTremorTotemMultiplier : public Multiplier
+{
+public:
+    MagmadarTremorTotemMultiplier(PlayerbotAI* botAI) : Multiplier(botAI, "magmadar tremor totem multiplier") {}
+    float GetValue(Action* action) override;
+};
+
 class GarrDisableDpsAoeMultiplier : public Multiplier
 {
 public:
