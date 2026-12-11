@@ -9,6 +9,7 @@
 #include "GruulValueContext.h"
 #include "HyjalValueContext.h"
 #include "MagValueContext.h"
+#include "MCValueContext.h"
 #include "MechValueContext.h"
 #include "MgTValueContext.h"
 #include "SSCValueContext.h"
@@ -24,6 +25,7 @@ void AiObjectContext::BuildSharedValueContexts(
     valueContexts.Add(new RaidGruulsLairValueContext());
     valueContexts.Add(new RaidHyjalValueContext());
     valueContexts.Add(new RaidMagtheridonValueContext());
+    valueContexts.Add(new RaidMcValueContext());
     valueContexts.Add(new RaidSscValueContext());
     valueContexts.Add(new RaidTempestKeepValueContext());
     valueContexts.Add(new RaidZulAmanValueContext());

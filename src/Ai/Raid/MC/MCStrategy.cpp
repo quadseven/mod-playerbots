@@ -20,10 +20,14 @@ void RaidMcStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
                         { NextAction("mc lucifron shadow resistance", ACTION_RAID) }));
 
     // Magmadar
-    // TODO: tremor totem, or general anti-fear strat development. Same as King Dred (Drak'Tharon) and faction commander (Nexus).
+    // Fear Ward, Berserker Rage and Tranquilizing Shot on Frenzy come from the generic class strategies. Panic is
+    // covered here by one Tremor Totem per party with melee in it.
     triggers.push_back(
         new TriggerNode("mc magmadar fire resistance",
                         { NextAction("mc magmadar fire resistance", ACTION_RAID) }));
+    triggers.push_back(
+        new TriggerNode("mc magmadar tremor totem",
+                        { NextAction("tremor totem", ACTION_RAID) }));
 
     // Gehennas
     triggers.push_back(
@@ -118,6 +122,7 @@ void RaidMcStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 
 void RaidMcStrategy::InitMultipliers(std::vector<Multiplier*>& multipliers)
 {
+    multipliers.push_back(new MagmadarTremorTotemMultiplier(botAI));
     multipliers.push_back(new GarrDisableDpsAoeMultiplier(botAI));
     multipliers.push_back(new BaronGeddonAbilityMultiplier(botAI));
     multipliers.push_back(new GolemaggMultiplier(botAI));
