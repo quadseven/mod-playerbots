@@ -142,6 +142,11 @@ bool McRagnarosWallSpotTrigger::IsActive()
     return boss->GetVictim() == bot && boss->IsWithinMeleeRange(bot);
 }
 
+bool McGarrAssistTankTrigger::IsActive()
+{
+    return FindGarrForAssistTank(bot) != nullptr;
+}
+
 bool McGolemaggMagmaSplashTrigger::IsActive()
 {
     if (PlayerbotAI::IsTank(bot))
