@@ -439,18 +439,8 @@ void AiFactory::AddDefaultCombatStrategies(Player* player, PlayerbotAI* const fa
                         engine->addStrategiesNoInit("aoe", nullptr);
                     break;
                 }
-                case CLASS_SHAMAN:
-                {
-                    if (tab == SHAMAN_TAB_RESTORATION)
-                        engine->addStrategiesNoInit("ele", "caster aoe", nullptr);
-                    break;
-                }
-                case CLASS_PALADIN:
-                {
-                    if (tab == PALADIN_TAB_HOLY)
-                        engine->addStrategiesNoInit("ret", "baoe", nullptr);
-                    break;
-                }
+                // No case for a Restoration shaman or a Holy paladin: "ele" and "ret" exclude the healing strategy
+                // and hold no heal for the party. Alone they fight with "healer dps", added above.
                 default:
                     break;
             }

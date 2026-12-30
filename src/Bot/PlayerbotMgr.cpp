@@ -16,6 +16,7 @@
 #include "Define.h"
 #include "Group.h"
 #include "GuildMgr.h"
+#include "HealerStrategy.h"
 #include "ObjectAccessor.h"
 #include "ObjectGuid.h"
 #include "ObjectMgr.h"
@@ -572,6 +573,15 @@ void PlayerbotHolder::OnBotLogin(Player* const bot)
         botAI->ResetStrategies(!sRandomPlayerbotMgr.IsRandomBot(bot));
     }
     PlayerbotRepository::instance().Load(botAI);
+
+    // The saved list may hold the damage strategy the bot had when it was alone. Random bots only: a player may want
+    // their own healer to deal damage.
+    static_assert(HealerStrategy::PALADIN == CLASS_PALADIN && HealerStrategy::SHAMAN == CLASS_SHAMAN);
+    if (sRandomPlayerbotMgr.IsRandomBot(bot) &&
+        HealerStrategy::MustRestoreHeal(bot->getClass(), PlayerbotAI::IsHeal(bot, true), PlayerbotAI::IsHeal(bot)))
+    {
+        botAI->ChangeStrategy("+heal", BOT_STATE_COMBAT);
+    }
 
     if (master && !master->HasUnitState(UNIT_STATE_IN_FLIGHT))
     {
