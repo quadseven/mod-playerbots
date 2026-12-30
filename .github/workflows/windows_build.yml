@@ -103,7 +103,7 @@ jobs:
           C:\openssl\bin\openssl.exe version
 
       - name: ccache
-        uses: hendrikmuhs/ccache-action@v1.2.13
+        uses: hendrikmuhs/ccache-action@d13549f86cd58e3d99fb3f66158fef93990948af # v1.2.28
 
       - name: Create AzerothCore CI config
         shell: bash
