@@ -16,6 +16,9 @@ Creature* FindGarrForAssistTank(Player* bot);
 
 enum MoltenCoreNPCs
 {
+    // Magmadar
+    NPC_MAGMADAR = 11982,
+
     // Garr
     NPC_FIRESWORN = 12099,
 
@@ -40,6 +43,9 @@ enum MoltenCoreSpells
     // Golemagg
     SPELL_GOLEMAGGS_TRUST = 20553,
     SPELL_MAGMA_SPLASH = 13880,
+
+    // Shaman: the only rank of Tremor Totem
+    SPELL_TREMOR_TOTEM = 8143,
 
     // Warrior talent: Charge and Intercept in combat and in any stance
     SPELL_WARBRINGER = 57499,

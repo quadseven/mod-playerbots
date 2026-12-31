@@ -36,6 +36,21 @@ bool McBaronGeddonInfernoTrigger::IsActive()
     return false;
 }
 
+bool McMagmadarTremorTotemTrigger::IsActive()
+{
+    if (bot->getClass() != CLASS_SHAMAN)
+        return false;
+
+    // Both values are cached; the assignment is rechecked once a second.
+    bool const assigned = AI_VALUE(bool, "mc magmadar tremor shaman");
+    bool const summoned = assigned && AI_VALUE2(bool, "has totem", "tremor totem");
+    if (_watch.Update(assigned, summoned))
+        LOG_INFO("playerbots", "[MC] magmadar tremor: {} has a Tremor Totem down for party {}", bot->GetName(),
+                 bot->GetSubGroup() + 1);
+
+    return assigned && !summoned;
+}
+
 bool McShazzrahRangedTrigger::IsActive()
 {
     // Only fire inside Arcane Explosion range. The move-away action no-ops

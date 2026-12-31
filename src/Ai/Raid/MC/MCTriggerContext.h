@@ -18,6 +18,7 @@ public:
     {
         creators["mc lucifron shadow resistance"] = &RaidMcTriggerContext::lucifron_shadow_resistance;
         creators["mc magmadar fire resistance"] = &RaidMcTriggerContext::magmadar_fire_resistance;
+        creators["mc magmadar tremor totem"] = &RaidMcTriggerContext::magmadar_tremor_totem;
         creators["mc gehennas shadow resistance"] = &RaidMcTriggerContext::gehennas_shadow_resistance;
         creators["mc garr fire resistance"] = &RaidMcTriggerContext::garr_fire_resistance;
         creators["mc garr is assist tank"] = &RaidMcTriggerContext::garr_is_assist_tank;
@@ -47,6 +48,7 @@ public:
 private:
     static Trigger* lucifron_shadow_resistance(PlayerbotAI* botAI) { return new BossShadowResistanceTrigger(botAI, "lucifron"); }
     static Trigger* magmadar_fire_resistance(PlayerbotAI* botAI) { return new BossFireResistanceTrigger(botAI, "magmadar"); }
+    static Trigger* magmadar_tremor_totem(PlayerbotAI* botAI) { return new McMagmadarTremorTotemTrigger(botAI); }
     static Trigger* gehennas_shadow_resistance(PlayerbotAI* botAI) { return new BossShadowResistanceTrigger(botAI, "gehennas"); }
     static Trigger* garr_fire_resistance(PlayerbotAI* botAI) { return new BossFireResistanceTrigger(botAI, "garr"); }
     static Trigger* garr_is_assist_tank(PlayerbotAI* botAI) { return new McGarrAssistTankTrigger(botAI); }

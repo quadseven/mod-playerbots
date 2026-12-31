@@ -45,6 +45,24 @@ static bool IsDpsBotWithAoeAction(Player* bot, Action* action)
     return false;
 }
 
+float MagmadarTremorTotemMultiplier::GetValue(Action* action)
+{
+    if (bot->getClass() != CLASS_SHAMAN)
+        return 1.0f;
+
+    // The earth totem strategies recast their own totem over any other earth totem, and Call of the Elements and
+    // Totemic Recall would replace or remove it too.
+    bool const competing = dynamic_cast<CastStrengthOfEarthTotemAction*>(action) ||
+                           dynamic_cast<CastStoneskinTotemAction*>(action) ||
+                           dynamic_cast<CastEarthbindTotemAction*>(action) ||
+                           dynamic_cast<CastCallOfTheElementsAction*>(action) ||
+                           dynamic_cast<CastTotemicRecallAction*>(action);
+    if (!competing)
+        return 1.0f;
+
+    return AI_VALUE(bool, "mc magmadar tremor shaman") ? 0.0f : 1.0f;
+}
+
 float GarrDisableDpsAoeMultiplier::GetValue(Action* action)
 {
     if (AI_VALUE2(Unit*, "find target", "garr"))
