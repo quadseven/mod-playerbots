@@ -1,0 +1,27 @@
+name: check.leak-scan
+run-name: leak-scan
+
+# Thin caller for the shared public-repo leak scan. This repo is public:
+# every pull request's diff and its title and body are scanned for private
+# infrastructure identifiers. The scanner and its patterns live in
+# quadseven/infra-public; see _reusable.leak-scan.yml there.
+#
+# Fails closed: a scan that could not run is a red check, never a green one.
+#
+# `edited` is in the trigger list on purpose: a body can leak long after the
+# last push.
+#
+# allowed-repo-refs: the public siblings this repo cites as a matter of course.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+jobs:
+  leak-scan:
+    if: github.repository == 'quadseven/mod-playerbots'
+    uses: quadseven/infra-public/.github/workflows/_reusable.leak-scan.yml@2c9a73b6d5e4af8f4c0fb9e0e9b8bbebc257daaf
+    permissions:
+      contents: read
+    with:
+      allowed-repo-refs: quadseven/wow-overseer, quadseven/mod-overseer
