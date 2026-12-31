@@ -88,3 +88,11 @@ Read the matching doc(s) BEFORE starting the task:
 
 When a user correction reveals a lesson that generalizes, offer to persist it into
 these docs (placement per `.agents/docs/README.md`).
+
+## In this fork
+
+This is `quadseven/mod-playerbots`. The text above comes from upstream and describes work on the upstream repo. Here three things differ:
+
+- **The realm does not build `master`.** `MODULE_SHA` in `realm-pins.env` of `quadseven/mod-overseer` names the commit it builds. On 2026-12-26 that commit is on `rebase-2026-10-19` and not on `master`. Read the pin, then read the code at that commit.
+- **A fix needs two pull requests.** Open it against `master`, never `test-staging`, then carry it over to the branch of the pin (#13, #15 and #18 did). Merged to `master` alone it never reaches the realm. Nothing is live before a pin moves in the realm's own build either.
+- **Green does not always mean compiled.** #17 and #18 show only the review bot's checks and no compile job. Look for the `ubuntu` jobs in the check list, and say in the body where the code was compiled.
